@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Washing Machine Controller using a DFA</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--card:#131c2e;--line:#243049;--tx:#e2e8f0;--mut:#94a3b8;--acc:#38bdf8}
+*{box-sizing:border-box}
+body{margin:0;padding:20px;background:var(--bg);color:var(--tx);font:15px/1.5 system-ui,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:1100px;margin:auto}
+h1{font-size:24px;margin:0 0 8px}
+h2{font-size:16px;margin:0 0 12px}
+.badge{display:inline-block;padding:3px 12px;border-radius:99px;border:1px solid #1d4b68;background:#0e2a3d;color:var(--acc);font-size:13px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}
+.full{grid-column:1/-1}
+@media(max-width:820px){.grid{grid-template-columns:1fr}}
+section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;min-width:0}
+.mut{color:var(--mut);font-size:13px;margin:10px 0 0}
+.mach{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+.mach svg{width:210px;flex:none}
+.stats{flex:1;min-width:190px}
+.stat{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--line);font-size:14px}
+.stat span{color:var(--mut)}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+button{padding:8px 12px;border-radius:8px;border:1px solid var(--line);background:#1c2a42;color:var(--tx);font:inherit;cursor:pointer}
+button:hover{border-color:var(--acc)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.pri{background:#0369a1;border-color:#0ea5e9}
+.warn{background:#78350f;border-color:#d97706}
+kbd{margin-left:6px;padding:0 5px;border-radius:4px;background:var(--bg);color:var(--mut);font:12px monospace}
+input{width:100%;padding:9px 12px;margin-bottom:10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--tx);font:16px monospace}
+#res{margin:12px 0 0;font-family:monospace;font-size:14px;min-height:21px}
+.ok{color:#34d399}.err{color:#fb7185}
+small{color:var(--mut)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:5px 8px;text-align:left;border-bottom:1px solid var(--line)}
+th{color:var(--mut);font-weight:600}
+tr.cur{background:#0c2a44}
+td.self{color:#5b6b85}
+td.hit{background:#075985;color:#fff;font-weight:600}
+.scroll{max-height:300px;overflow:auto}
+.trc{font-family:monospace;font-size:13px;margin:8px 0 0;word-break:break-all}
+.trc b{color:var(--mut);font-family:system-ui;margin-right:8px}
+#dg{width:100%;height:auto}
+.nd rect{fill:#172236;stroke:#475569;stroke-width:1.2;transition:fill .25s,stroke .25s}
+.nd.pz rect{stroke-dasharray:4 3}
+.nd.act rect{fill:#0c4a6e;stroke:var(--acc);stroke-width:2.5}
+.t1{fill:var(--tx);font:600 12px system-ui}.t2{fill:var(--mut);font:11px system-ui}.lb{fill:var(--mut);font:12px system-ui}
+#water{transition:transform 2.4s ease}
+#drum{transform-origin:120px 156px}
+.agi{animation:agi .8s ease-in-out infinite alternate}
+.rin{animation:rot 5s linear infinite}
+.spin{animation:rot .4s linear infinite}
+.hold{animation-play-state:paused}
+#lamp.beep{animation:bl .5s steps(2) infinite}
+@keyframes rot{to{transform:rotate(360deg)}}
+@keyframes agi{from{transform:rotate(-35deg)}to{transform:rotate(35deg)}}
+@keyframes bl{50%{opacity:.2}}
+@media(prefers-reduced-motion:reduce){#drum,#lamp{animation:none!important}#water{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Washing Machine Controller using a DFA</h1>
+<span class="badge">DFA with 10 states, Σ = {s, t, d, c}, start q0, accepting F = {q5}</span>
+<div class="grid">
+
+<section>
+<h2>Live washing machine</h2>
+<div class="mach">
+<svg viewBox="0 0 240 262" role="img" aria-label="Animated washing machine">
+<rect x="10" y="6" width="220" height="250" rx="18" fill="#1b2638" stroke="#334155" stroke-width="2"/>
+<rect x="22" y="18" width="196" height="38" rx="8" fill="#0b1220"/>
+<text id="disp" x="36" y="46" fill="#38bdf8" font-family="monospace" font-size="24" font-weight="700">q0</text>
+<text id="dtxt" x="76" y="42" fill="#94a3b8" font-size="12" font-family="system-ui">Idle</text>
+<circle id="lamp" cx="200" cy="37" r="6" fill="#64748b"/>
+<circle id="ring" cx="120" cy="156" r="78" fill="#0b1220" stroke="#64748b" stroke-width="9"/>
+<clipPath id="cp"><circle cx="120" cy="156" r="70"/></clipPath>
+<g clip-path="url(#cp)">
+<g id="drum">
+<circle cx="120" cy="156" r="52" fill="none" stroke="#475569" stroke-width="3" stroke-dasharray="8 10"/>
+<circle cx="95" cy="140" r="11" fill="#fb7185"/>
+<circle cx="141" cy="170" r="12" fill="#fbbf24"/>
+<circle cx="122" cy="124" r="9" fill="#a78bfa"/>
+<circle cx="104" cy="184" r="9" fill="#34d399"/>
+</g>
+<rect id="water" x="40" y="86" width="160" height="140" fill="#38bdf8" fill-opacity=".5"/>
+</g>
+</svg>
+<div class="stats" aria-live="polite">
+<div class="stat"><span>Current state</span><b id="s1"></b></div>
+<div class="stat"><span>Washer is</span><b id="s2"></b></div>
+<div class="stat"><span>Door</span><b id="s3"></b></div>
+<div class="stat"><span>Phase timer</span><b id="s4"></b></div>
+<div class="stat"><span>Accepting state</span><b id="s5"></b></div>
+</div>
+</div>
+<div class="btns">
+<button class="pri" data-a="s">Start<kbd>s</kbd></button>
+<button data-a="t">Timer ends<kbd>t</kbd></button>
+<button class="warn" data-a="d">Door opens<kbd>d</kbd></button>
+<button data-a="c">Door closes<kbd>c</kbd></button>
+</div>
+<div class="btns">
+<button id="auto">Auto timer: off</button>
+<button id="reset">Reset<kbd>r</kbd></button>
+</div>
+<p class="mut">Each button is one input symbol. An input that does nothing in the current state is a self-loop. Auto timer presses t for you after each phase.</p>
+</section>
+
+<section>
+<h2>Test an input sequence</h2>
+<input id="seq" value="stdcttt" placeholder="Type s, t, d, c (for example stdcttt)" aria-label="Input sequence" autocomplete="off">
+<button class="pri" id="run">Run from q0</button>
+<div class="btns">
+<button data-seq="stttt">stttt <small>full cycle, accepted</small></button>
+<button data-seq="stdcttt">stdcttt <small>pause and resume, accepted</small></button>
+<button data-seq="sttttd">sttttd <small>door opened at Done, rejected</small></button>
+<button data-seq="stdt">stdt <small>stuck while paused, rejected</small></button>
+</div>
+<p id="res" role="status"></p>
+<p class="mut">A string is accepted if the machine ends in q5 (Done): the cycle was started, every phase finished, and the door has not been opened at Done yet. Ending anywhere else rejects the string.</p>
+</section>
+
+<section class="full">
+<h2>Live state machine</h2>
+<svg id="dg" viewBox="0 0 680 250" role="img" aria-label="State diagram of the washing machine"></svg>
+<p class="mut">The highlighted state is where the machine is now. The double-bordered box q5 is the accepting state. Dashed boxes are the paused states. Self-loops are left out here, see the table.</p>
+</section>
+
+<section>
+<h2>Transition table</h2>
+<div class="scroll">
+<table>
+<thead><tr><th>State</th><th title="Start">s</th><th title="Timer ends">t</th><th title="Door opens">d</th><th title="Door closes">c</th></tr></thead>
+<tbody id="tb"></tbody>
+</table>
+</div>
+</section>
+
+<section>
+<h2>Transition history</h2>
+<p class="trc"><b>Input</b><span id="ti"></span></p>
+<p class="trc"><b>Path</b><span id="to"></span></p>
+<div class="scroll" style="margin-top:10px">
+<table>
+<thead><tr><th>From</th><th>Input</th><th>To</th></tr></thead>
+<tbody id="hb"></tbody>
+</table>
+</div>
+</section>
+
+</div>
+</div>
+<script>
+const NM=['Idle','Fill','Wash','Rinse','Spin','Done','Paused (Fill)','Paused (Wash)','Paused (Rinse)','Paused (Spin)'],
+SN=['Idle','Fill','Wash','Rinse','Spin','Done','Pause','Pause','Pause','Pause'],
+DS=['Standby','Water valve open','Drum agitating','Drain and refill','Fast spin','Beep','Everything stopped','Everything stopped','Everything stopped','Everything stopped'],
+DUR=[0,3,5,4,4],LV=[145,50,50,50,125,145],CLS=['','','agi','rin','spin',''],
+$=id=>document.getElementById(id);
+
+function delta(q,a){
+  if(q==0)return a=='s'?1:0;
+  if(q<5)return a=='t'?q+1:a=='d'?q+5:q;
+  if(q==5)return a=='d'?0:5;
+  return a=='c'?q-5:q;
+}
+
+let q=0,ins='',outs='q0',hist=[],last=null,left=0,auto=false,lvl=145;
+const clip=s=>s.length>38?'…'+s.slice(-38):s;
+
+function advance(a){
+  const f=q;
+  q=delta(q,a);ins+=a;outs+=' → q'+q;
+  hist.unshift([f,a,q]);
+  if(hist.length>60)hist.length=60;
+  last=[f,a];
+  if(q!==f&&q>=1&&q<=4&&f<6)left=DUR[q];
+  render();
+}
+
+function reset(){
+  q=0;ins='';outs='q0';hist=[];last=null;left=0;auto=false;
+  $('auto').textContent='Auto timer: off';
+  $('res').textContent='';
+  render();
+}
+
+function render(){
+  const ph=q>5?q-5:q,hold=q>5;
+  if(q<6)lvl=LV[q];
+  $('water').style.transform='translateY('+lvl+'px)';
+  $('drum').setAttribute('class',CLS[ph]+(hold?' hold':''));
+  $('disp').textContent='q'+q;
+  $('dtxt').textContent=NM[q];
+  $('ring').style.stroke=hold?'#fbbf24':'#64748b';
+  const L=$('lamp');
+  L.style.fill=hold?'#fbbf24':q==0?'#64748b':q==5?'#38bdf8':'#34d399';
+  L.setAttribute('class',q==5?'beep':'');
+  $('s1').textContent='q'+q+' '+NM[q];
+  $('s2').textContent=DS[q];
+  $('s3').textContent=hold?'Open':'Closed';
+  $('s5').textContent=q==5?'Yes, accepts':'No';
+  $('s4').textContent=ph>=1&&ph<=4?(auto?left+' s'+(hold?' (frozen)':''):'manual, press t'):'-';
+  for(let i=0;i<10;i++){
+    $('n'+i).setAttribute('class','nd'+(i>5?' pz':'')+(i==q?' act':''));
+    $('r'+i).className=i==q?'cur':'';
+  }
+  document.querySelectorAll('td.hit').forEach(c=>c.classList.remove('hit'));
+  if(last)$('c'+last[0]+last[1]).classList.add('hit');
+  $('ti').textContent=ins?clip(ins):'-';
+  $('to').textContent=clip(outs);
+  $('hb').innerHTML=hist.length?hist.slice(0,12).map(h=>'<tr><td>q'+h[0]+'</td><td>'+h[1]+'</td><td>q'+h[2]+'</td></tr>').join(''):'<tr><td colspan="3">Press s, t, d or c, or run a sequence, to record transitions.</td></tr>';
+}
+
+/* transition table */
+$('tb').innerHTML=NM.map((n,i)=>'<tr id="r'+i+'"><td>q'+i+' '+n+(i==0?' (start)':i==5?' (accepting)':'')+'</td>'+
+  'stdc'.split('').map(a=>{const t=delta(i,a);return '<td id="c'+i+a+'"'+(t==i?' class="self"':'')+'>q'+t+'</td>'}).join('')+'</tr>').join('');
+
+/* state diagram */
+(function(){
+  const px=i=>28+(i<6?i:i-5)*108,py=i=>i<6?50:190;
+  let s='<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#94a3b8"/></marker></defs>';
+  const ln=(x1,y1,x2,y2)=>'<line x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'" stroke="#94a3b8" stroke-width="1.4" marker-end="url(#ar)"/>';
+  const tx=(x,y,t,a)=>'<text x="'+x+'" y="'+y+'" text-anchor="'+(a||'middle')+'" class="lb">'+t+'</text>';
+  for(let i=0;i<10;i++){
+    const x=px(i),y=py(i);
+    s+='<g id="n'+i+'" class="nd"><rect x="'+x+'" y="'+y+'" width="84" height="46" rx="8"/>'+(i==5?'<rect x="'+(x+4)+'" y="'+(y+4)+'" width="76" height="38" rx="5"/>':'')+
+      '<text x="'+(x+42)+'" y="'+(y+19)+'" text-anchor="middle" class="t1">q'+i+'</text>'+
+      '<text x="'+(x+42)+'" y="'+(y+35)+'" text-anchor="middle" class="t2">'+SN[i]+'</text></g>';
+  }
+  s+=ln(4,73,26,73);
+  for(let i=0;i<5;i++){
+    s+=ln(px(i)+87,73,px(i+1)-3,73)+tx(px(i)+96,65,i?'t':'s');
+  }
+  for(let i=1;i<5;i++){
+    const cx=px(i)+42;
+    s+=ln(cx-14,98,cx-14,188)+ln(cx+14,188,cx+14,98)+tx(cx-20,146,'d','end')+tx(cx+20,146,'c','start');
+  }
+  s+='<path d="M'+(px(5)+42)+' 48V24H'+(px(0)+42)+'V48" fill="none" stroke="#94a3b8" stroke-width="1.4" marker-end="url(#ar)"/>'+tx(340,16,'d: door opens, clothes out');
+  $('dg').innerHTML=s;
+})();
+
+/* controls */
+document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>advance(b.dataset.a));
+$('reset').onclick=reset;
+$('auto').onclick=()=>{auto=!auto;$('auto').textContent='Auto timer: '+(auto?'on':'off');render()};
+setInterval(()=>{if(auto&&q>=1&&q<=4){if(--left<=0)advance('t');else render()}},1000);
+
+$('run').onclick=()=>{
+  const v=$('seq').value.trim().toLowerCase(),r=$('res');
+  if(!/^[stdc]+$/.test(v)){r.className='err';r.textContent='Use only the letters s, t, d and c.';return}
+  reset();
+  for(const a of v)advance(a);
+  r.className=q==5?'ok':'err';
+  r.textContent='Final state: q'+q+'  |  '+(q==5?'Accepted':'Rejected');
+};
+$('seq').onkeydown=e=>{if(e.key=='Enter')$('run').click()};
+document.querySelectorAll('[data-seq]').forEach(b=>b.onclick=()=>{$('seq').value=b.dataset.seq;$('run').click()});
+document.addEventListener('keydown',e=>{
+  if(e.target.tagName=='INPUT'||e.ctrlKey||e.metaKey||e.altKey)return;
+  const k=e.key.toLowerCase();
+  if(k.length==1&&'stdc'.includes(k))advance(k);
+  else if(k=='r')reset();
+});
+
+render();
+</script>
+</body>
+</html>
