@@ -3,161 +3,320 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Washing Machine Controller using a DFA</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'unsafe-inline'; img-src 'self' data:;">
+<title>Visual Washing Machine Controller using a DFA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:dark;--bg:#0b1220;--card:#131c2e;--line:#243049;--tx:#e2e8f0;--mut:#94a3b8;--acc:#38bdf8}
+:root{color-scheme:dark;--bg:#070b14;--panel:#0e1525;--inner:#080d18;--line:#1e293b;--tx:#f1f5f9;--mut:#94a3b8;--acc:#38bdf8;--ok:#10b981;--err:#fb7185}
 *{box-sizing:border-box}
-body{margin:0;padding:20px;background:var(--bg);color:var(--tx);font:15px/1.5 system-ui,"Segoe UI",Roboto,sans-serif}
-.wrap{max-width:1100px;margin:auto}
-h1{font-size:24px;margin:0 0 8px}
-h2{font-size:16px;margin:0 0 12px}
-.badge{display:inline-block;padding:3px 12px;border-radius:99px;border:1px solid #1d4b68;background:#0e2a3d;color:var(--acc);font-size:13px}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}
-.full{grid-column:1/-1}
-@media(max-width:820px){.grid{grid-template-columns:1fr}}
-section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;min-width:0}
-.mut{color:var(--mut);font-size:13px;margin:10px 0 0}
-.mach{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
-.mach svg{width:210px;flex:none}
-.stats{flex:1;min-width:190px}
-.stat{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--line);font-size:14px}
-.stat span{color:var(--mut)}
-.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
-button{padding:8px 12px;border-radius:8px;border:1px solid var(--line);background:#1c2a42;color:var(--tx);font:inherit;cursor:pointer}
+body{margin:0;padding:18px 22px 28px;background:radial-gradient(circle at 18% 0%,#0f1e3a 0%,transparent 45%),var(--bg);color:var(--tx);font:400 14px/1.45 'Inter',system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-variant-numeric:tabular-nums}
+h1,h2,.brand h1{font-family:'Plus Jakarta Sans',system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;letter-spacing:-0.02em}
+.wrap{max-width:1240px;margin:auto}
+
+/* top bar */
+.topbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 16px;margin-bottom:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px}
+.brand{display:flex;align-items:center;gap:12px}
+.brand-ic{width:34px;height:34px;border-radius:8px;background:#080d18;border:1px solid var(--line);display:grid;place-items:center}
+.brand h1{font-size:17px;font-weight:700;margin:0;color:var(--tx)}
+.pill{display:inline-flex;align-items:center;gap:8px;padding:5px 12px;border-radius:99px;background:#080d18;border:1px solid var(--line);color:#cbd5e1;font-size:12.5px;font-family:monospace}
+.pill i{width:8px;height:8px;border-radius:50%;background:var(--ok);display:inline-block;box-shadow:0 0 8px var(--ok)}
+
+/* main 2-col layout */
+.cols{display:grid;grid-template-columns:1.08fr .92fr;gap:16px;align-items:start}
+.col{display:flex;flex-direction:column;gap:16px;min-width:0}
+@media(max-width:920px){.cols{grid-template-columns:1fr}}
+
+section{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;min-width:0}
+h2{font-size:14.5px;font-weight:600;margin:0 0 12px;color:#e2e8f0}
+
+/* machine stage */
+.stage{background:radial-gradient(circle at 50% 45%,#132038 0%,var(--inner) 75%);border:1px solid var(--line);border-radius:10px;padding:16px;display:flex;justify-content:center;align-items:center}
+.stage svg{width:230px;max-width:100%;height:auto}
+
+/* 3 mini stat cards */
+.cards3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}
+@media(max-width:560px){.cards3{grid-template-columns:1fr}}
+.mcard{background:var(--inner);border:1px solid var(--line);border-radius:9px;padding:10px 12px;position:relative;overflow:hidden}
+.mcard-hd{display:flex;justify-content:space-between;align-items:center;font-size:10.5px;letter-spacing:.05em;text-transform:uppercase;color:var(--mut);margin-bottom:4px}
+.mcard-hd .dot{width:7px;height:7px;border-radius:50%;background:#64748b}
+.mcard b{font-size:15px;font-weight:600;display:block;font-variant-numeric:tabular-nums}
+.pbar{height:3px;background:#1e293b;border-radius:99px;margin-top:8px;overflow:hidden}
+.pbar span{display:block;height:100%;width:0%;background:var(--ok);transition:width .4s ease}
+
+/* buttons & inputs */
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center}
+button{padding:7px 12px;border-radius:8px;border:1px solid var(--line);background:#151f33;color:var(--tx);font:inherit;font-size:13px;cursor:pointer;transition:border-color .2s,background .2s}
 button:hover{border-color:var(--acc)}
 button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-.pri{background:#0369a1;border-color:#0ea5e9}
-.warn{background:#78350f;border-color:#d97706}
-kbd{margin-left:6px;padding:0 5px;border-radius:4px;background:var(--bg);color:var(--mut);font:12px monospace}
-input{width:100%;padding:9px 12px;margin-bottom:10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--tx);font:16px monospace}
-#res{margin:12px 0 0;font-family:monospace;font-size:14px;min-height:21px}
+.go{background:#059669;border-color:#10b981;color:#fff;font-weight:600}
+.go:hover{background:#047857}
+.auto-off{background:#1e293b;color:#cbd5e1;border-color:#334155}
+.auto-off:hover{background:#283548;border-color:#475569}
+.auto-on{background:#10b981;color:#052e16;border-color:#34d399;font-weight:600}
+.auto-on:hover{background:#059669;color:#fff}
+.pri{background:#0284c7;border-color:#38bdf8}
+.tmr{background:#0d9488;border-color:#34d399}
+.warn{background:#b45309;border-color:#fbbf24}
+.cls{background:#6d28d9;border-color:#a78bfa}
+.rst{background:transparent;border-color:rgba(244,63,94,.4);color:#fb7185}
+.rst:hover{background:rgba(244,63,94,.1);border-color:#fb7185}
+kbd{margin-left:5px;padding:0 5px;border-radius:4px;background:var(--inner);color:var(--mut);font:11.5px monospace;border:1px solid var(--line)}
+
+.seq-row{display:flex;gap:8px;align-items:stretch}
+input{flex:1;min-width:0;padding:8px 12px;border-radius:8px;border:1px solid var(--line);background:var(--inner);color:var(--tx);font:14px monospace}
+.qrow{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:10px}
+.qrow>span{font-size:12px;color:var(--mut);margin-right:2px}
+.qbtn{padding:4px 9px;font:12px monospace;border-radius:6px;background:var(--inner)}
+#res{margin:10px 0 0;font-family:monospace;font-size:13px}
+#msg{margin:8px 0 0;font-size:12.5px;color:var(--acc)}
+#res:empty,#msg:empty{display:none}
 .ok{color:#34d399}.err{color:#fb7185}
-small{color:var(--mut)}
-table{width:100%;border-collapse:collapse;font-size:13px}
-th,td{padding:5px 8px;text-align:left;border-bottom:1px solid var(--line)}
-th{color:var(--mut);font-weight:600}
-tr.cur{background:#0c2a44}
-td.self{color:#5b6b85}
-td.hit{background:#075985;color:#fff;font-weight:600}
-.scroll{max-height:300px;overflow:auto}
-.trc{font-family:monospace;font-size:13px;margin:8px 0 0;word-break:break-all}
-.trc b{color:var(--mut);font-family:system-ui;margin-right:8px}
-#dg{width:100%;height:auto}
-.nd rect{fill:#172236;stroke:#475569;stroke-width:1.2;transition:fill .25s,stroke .25s}
-.nd.pz rect{stroke-dasharray:4 3}
-.nd.act rect{fill:#0c4a6e;stroke:var(--acc);stroke-width:2.5}
-.t1{fill:var(--tx);font:600 12px system-ui}.t2{fill:var(--mut);font:11px system-ui}.lb{fill:var(--mut);font:12px system-ui}
+
+/* right col: state machine & info */
+.dg-box{background:radial-gradient(circle at 50% 50%,#121e33 0%,var(--inner) 78%);border:1px solid var(--line);border-radius:10px;padding:8px}
+#dg{width:100%;height:auto;display:block}
+.nd circle{fill:#111c30;stroke:#475569;stroke-width:1.6;transition:fill .25s,stroke .25s,filter .25s}
+.nd.c0 circle{stroke:#64748b}.nd.c1 circle{stroke:#38bdf8}.nd.c2 circle{stroke:#a78bfa}
+.nd.c3 circle{stroke:#2dd4bf}.nd.c4 circle{stroke:#34d399}.nd.c5 circle{stroke:#10b981}
+.nd.pz circle{fill:#1f160b;stroke:#f59e0b;stroke-dasharray:4 3}
+.nd.act circle{fill:#064e3b;stroke:#34d399;stroke-width:2.6;filter:drop-shadow(0 0 8px rgba(16,185,129,.7))}
+.t1{fill:var(--tx);font:600 12px system-ui}.t2{fill:#cbd5e1;font:10px system-ui}.lb{fill:#e2e8f0;font:600 13.5px monospace}.lb-bg{fill:#0f172a;stroke:#1e293b;stroke-width:1}
+
+.info2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.ibox{background:var(--inner);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+.ibox small{display:block;font-size:10px;letter-spacing:.05em;text-transform:uppercase;color:var(--mut);margin-bottom:2px}
+.ibox b{font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
+.trcbox{background:var(--inner);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin-top:10px;font:12.5px monospace}
+.trcbox div{display:flex;gap:10px;word-break:break-all}
+.trcbox span{color:var(--mut);min-width:48px;font-size:11px;text-transform:uppercase}
+
+/* tables */
+table{width:100%;border-collapse:collapse;font-size:12.5px;font-variant-numeric:tabular-nums}
+th,td{padding:6px 8px;text-align:left;border-bottom:1px solid var(--line);color:#cbd5e1}
+th{color:var(--mut);font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+tr.cur{background:#09322b}
+td.self{color:#94a3b8}
+td.hit{background:#059669;color:#fff;font-weight:600;transition:background .3s}
+.scroll{max-height:220px;overflow-y:auto}
+
+/* washing machine animations */
 #water{transition:transform 2.4s ease}
-#drum{transform-origin:120px 156px}
+#water-wave{animation:wave 1.8s ease-in-out infinite alternate}
+#drum{transform-origin:120px 154px}
+#dial-ptr{transform-origin:100px 36px;transition:transform .35s ease}
+#inlet{opacity:0;transition:opacity .3s}
+#inlet.on{opacity:1}
+#inlet line{animation:pour .45s linear infinite}
+#suds{opacity:0;transition:opacity .6s}
+#suds.on{opacity:1}
+#swirl{opacity:0;transition:opacity .4s}
+#swirl.on{opacity:.55}
+#ajar{opacity:0;transition:opacity .3s,transform .35s;transform-origin:40px 154px}
+#ajar.on{opacity:1}
 .agi{animation:agi .8s ease-in-out infinite alternate}
-.rin{animation:rot 5s linear infinite}
-.spin{animation:rot .4s linear infinite}
-.hold{animation-play-state:paused}
+.rin{animation:rot 4.5s linear infinite}
+.spin{animation:rot .35s linear infinite}
+.vib{animation:vib .12s linear infinite}
+.hold,.hold #water-wave{animation-play-state:paused!important}
 #lamp.beep{animation:bl .5s steps(2) infinite}
 @keyframes rot{to{transform:rotate(360deg)}}
 @keyframes agi{from{transform:rotate(-35deg)}to{transform:rotate(35deg)}}
+@keyframes wave{from{transform:translateX(-8px)}to{transform:translateX(8px)}}
+@keyframes pour{to{stroke-dashoffset:-16}}
+@keyframes vib{0%,100%{transform:translate(0,0)}25%{transform:translate(.8px,-.5px)}75%{transform:translate(-.8px,.5px)}}
 @keyframes bl{50%{opacity:.2}}
-@media(prefers-reduced-motion:reduce){#drum,#lamp{animation:none!important}#water{transition:none}}
+@media(prefers-reduced-motion:reduce){#drum,#lamp,#water-wave,#inlet line,#mach-svg{animation:none!important}#water,#dial-ptr{transition:none}}
 </style>
 </head>
 <body>
 <div class="wrap">
-<h1>Washing Machine Controller using a DFA</h1>
-<span class="badge">DFA with 10 states, Σ = {s, t, d, c}, start q0, accepting F = {q5}</span>
-<div class="grid">
 
-<section>
-<h2>Live washing machine</h2>
-<div class="mach">
-<svg viewBox="0 0 240 262" role="img" aria-label="Animated washing machine">
-<rect x="10" y="6" width="220" height="250" rx="18" fill="#1b2638" stroke="#334155" stroke-width="2"/>
-<rect x="22" y="18" width="196" height="38" rx="8" fill="#0b1220"/>
-<text id="disp" x="36" y="46" fill="#38bdf8" font-family="monospace" font-size="24" font-weight="700">q0</text>
-<text id="dtxt" x="76" y="42" fill="#94a3b8" font-size="12" font-family="system-ui">Idle</text>
-<circle id="lamp" cx="200" cy="37" r="6" fill="#64748b"/>
-<circle id="ring" cx="120" cy="156" r="78" fill="#0b1220" stroke="#64748b" stroke-width="9"/>
-<clipPath id="cp"><circle cx="120" cy="156" r="70"/></clipPath>
-<g clip-path="url(#cp)">
-<g id="drum">
-<circle cx="120" cy="156" r="52" fill="none" stroke="#475569" stroke-width="3" stroke-dasharray="8 10"/>
-<circle cx="95" cy="140" r="11" fill="#fb7185"/>
-<circle cx="141" cy="170" r="12" fill="#fbbf24"/>
-<circle cx="122" cy="124" r="9" fill="#a78bfa"/>
-<circle cx="104" cy="184" r="9" fill="#34d399"/>
-</g>
-<rect id="water" x="40" y="86" width="160" height="140" fill="#38bdf8" fill-opacity=".5"/>
-</g>
-</svg>
-<div class="stats" aria-live="polite">
-<div class="stat"><span>Current state</span><b id="s1"></b></div>
-<div class="stat"><span>Washer is</span><b id="s2"></b></div>
-<div class="stat"><span>Door</span><b id="s3"></b></div>
-<div class="stat"><span>Phase timer</span><b id="s4"></b></div>
-<div class="stat"><span>Accepting state</span><b id="s5"></b></div>
-</div>
-</div>
-<div class="btns">
-<button class="pri" data-a="s">Start<kbd>s</kbd></button>
-<button data-a="t">Timer ends<kbd>t</kbd></button>
-<button class="warn" data-a="d">Door opens<kbd>d</kbd></button>
-<button data-a="c">Door closes<kbd>c</kbd></button>
-</div>
-<div class="btns">
-<button id="auto">Auto timer: off</button>
-<button id="reset">Reset<kbd>r</kbd></button>
-</div>
-<p class="mut">Each button is one input symbol. An input that does nothing in the current state is a self-loop. Auto timer presses t for you after each phase.</p>
-</section>
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-ic" aria-hidden="true">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="#38bdf8" fill-opacity=".18" stroke="#38bdf8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M20.38 3.46L16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z"/>
+      </svg>
+    </div>
+    <h1>Visual Washing Machine Controller using a DFA</h1>
+  </div>
+  <span class="pill"><i></i>10 States &middot; &Sigma; = {s, t, d, c} &middot; Start q0 &middot; F = {q5}</span>
+</header>
 
-<section>
-<h2>Test an input sequence</h2>
-<input id="seq" value="stdcttt" placeholder="Type s, t, d, c (for example stdcttt)" aria-label="Input sequence" autocomplete="off">
-<button class="pri" id="run">Run from q0</button>
-<div class="btns">
-<button data-seq="stttt">stttt <small>full cycle, accepted</small></button>
-<button data-seq="stdcttt">stdcttt <small>pause and resume, accepted</small></button>
-<button data-seq="sttttd">sttttd <small>door opened at Done, rejected</small></button>
-<button data-seq="stdt">stdt <small>stuck while paused, rejected</small></button>
-</div>
-<p id="res" role="status"></p>
-<p class="mut">A string is accepted if the machine ends in q5 (Done): the cycle was started, every phase finished, and the door has not been opened at Done yet. Ending anywhere else rejects the string.</p>
-</section>
+<div class="cols">
+  <!-- LEFT COLUMN -->
+  <div class="col">
+    <section>
+      <h2>Live Washing Machine</h2>
+      <div class="stage">
+        <svg id="mach-svg" viewBox="0 0 240 264" role="img" aria-label="Animated front-loading washing machine">
+          <defs>
+            <linearGradient id="cab" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#243247"/><stop offset="55%" stop-color="#182234"/><stop offset="100%" stop-color="#111927"/></linearGradient>
+            <linearGradient id="bezel" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#94a3b8"/><stop offset="45%" stop-color="#475569"/><stop offset="100%" stop-color="#334155"/></linearGradient>
+            <radialGradient id="tub" cx="50%" cy="45%" r="55%"><stop offset="0%" stop-color="#1e293b"/><stop offset="75%" stop-color="#0f172a"/><stop offset="100%" stop-color="#090e1a"/></radialGradient>
+            <linearGradient id="wgrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#38bdf8" stop-opacity=".62"/><stop offset="100%" stop-color="#0284c7" stop-opacity=".75"/></linearGradient>
+            <linearGradient id="glass" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fff" stop-opacity=".18"/><stop offset="45%" stop-color="#fff" stop-opacity=".02"/><stop offset="100%" stop-color="#38bdf8" stop-opacity=".08"/></linearGradient>
+            <clipPath id="cp"><circle cx="120" cy="154" r="64"/></clipPath>
+          </defs>
+          <rect x="28" y="253" width="22" height="7" rx="3" fill="#090e1a" stroke="#334155" stroke-width="1"/>
+          <rect x="190" y="253" width="22" height="7" rx="3" fill="#090e1a" stroke="#334155" stroke-width="1"/>
+          <rect x="12" y="6" width="216" height="248" rx="16" fill="url(#cab)" stroke="#334155" stroke-width="2"/>
+          <line x1="14" y1="64" x2="226" y2="64" stroke="#0f172a" stroke-width="2"/>
+          <line x1="14" y1="65.5" x2="226" y2="65.5" stroke="#334155" stroke-opacity=".45" stroke-width="1"/>
+          <rect x="22" y="18" width="52" height="36" rx="5" fill="#162032" stroke="#334155" stroke-width="1.2"/>
+          <rect x="34" y="42" width="28" height="4" rx="2" fill="#475569"/>
+          <line x1="28" y1="26" x2="68" y2="26" stroke="#334155" stroke-width="1"/>
+          <g stroke="#475569" stroke-width="1.3">
+            <line x1="100" y1="18" x2="100" y2="21"/><line x1="113" y1="23" x2="111" y2="25"/>
+            <line x1="118" y1="36" x2="115" y2="36"/><line x1="113" y1="49" x2="111" y2="47"/>
+            <line x1="87" y1="23" x2="89" y2="25"/><line x1="82" y1="36" x2="85" y2="36"/>
+          </g>
+          <circle cx="100" cy="36" r="13" fill="#0f172a" stroke="#64748b" stroke-width="1.5"/>
+          <circle cx="100" cy="36" r="9.5" fill="#1e293b" stroke="#475569" stroke-width="1"/>
+          <g id="dial-ptr"><line x1="100" y1="36" x2="100" y2="27" stroke="#38bdf8" stroke-width="2" stroke-linecap="round"/></g>
+          <rect x="124" y="18" width="94" height="36" rx="6" fill="#070d18" stroke="#1e293b" stroke-width="1.5"/>
+          <text id="disp" x="132" y="41" fill="#38bdf8" font-family="monospace" font-size="18" font-weight="700">q0</text>
+          <text id="dtxt" x="158" y="39" fill="#94a3b8" font-size="10.5" font-family="system-ui">Idle</text>
+          <circle id="lamp" cx="206" cy="36" r="4.5" fill="#64748b"/>
+          <rect x="36" y="138" width="8" height="32" rx="3" fill="#475569" stroke="#1e293b" stroke-width="1"/>
+          <circle id="ring" cx="120" cy="154" r="78" fill="#0b1220" stroke="url(#bezel)" stroke-width="9"/>
+          <rect id="latch" x="188" y="136" width="12" height="36" rx="5" fill="#64748b" stroke="#1e293b" stroke-width="1.2"/>
+          <circle cx="120" cy="154" r="68" fill="none" stroke="#1e293b" stroke-width="7"/>
+          <g clip-path="url(#cp)">
+            <circle cx="120" cy="154" r="64" fill="url(#tub)"/>
+            <g id="drum">
+              <circle cx="120" cy="154" r="54" fill="none" stroke="#334155" stroke-width="3" stroke-dasharray="6 8"/>
+              <circle id="swirl" cx="120" cy="154" r="40" fill="none" stroke="#38bdf8" stroke-width="2.5" stroke-dasharray="14 10 6 10" stroke-linecap="round"/>
+              <circle cx="120" cy="154" r="24" fill="none" stroke="#283548" stroke-width="2"/>
+              <rect x="117" y="92" width="6" height="16" rx="3" fill="#475569"/>
+              <rect x="117" y="92" width="6" height="16" rx="3" fill="#475569" transform="rotate(120 120 154)"/>
+              <rect x="117" y="92" width="6" height="16" rx="3" fill="#475569" transform="rotate(240 120 154)"/>
+              <path d="M84 140c6-9 18-7 22 2 3 7-3 15-11 16-8 1-15-9-11-18z" fill="#fb7185"/>
+              <path d="M126 164c9-6 21 0 22 10 1 9-9 15-18 12-9-3-12-16-4-22z" fill="#fbbf24"/>
+              <path d="M110 118c8-5 19-1 20 8 1 8-8 13-16 10-8-2-11-13-4-18z" fill="#a78bfa"/>
+              <path d="M95 174c7-4 17 1 17 9 0 7-8 12-15 9-7-3-9-14-2-18z" fill="#34d399"/>
+              <path d="M138 134c6-4 14 0 14 7 0 6-6 10-12 7-6-2-7-10-2-14z" fill="#60a5fa"/>
+            </g>
+            <g id="inlet">
+              <line x1="118" y1="88" x2="118" y2="165" stroke="#7dd3fc" stroke-width="2.5" stroke-dasharray="6 6" stroke-linecap="round"/>
+              <line x1="123" y1="90" x2="123" y2="160" stroke="#bae6fd" stroke-width="1.5" stroke-dasharray="4 8" stroke-linecap="round"/>
+            </g>
+            <g id="water">
+              <g id="water-wave">
+                <path d="M36 96q14-6 28 0t28 0 28 0 28 0 28 0 28 0v140H36z" fill="url(#wgrad)"/>
+                <g id="suds" fill="#e0f2fe" fill-opacity=".75">
+                  <circle cx="72" cy="96" r="4"/><circle cx="80" cy="94" r="2.8"/><circle cx="96" cy="97" r="3.5"/>
+                  <circle cx="114" cy="95" r="4.5"/><circle cx="126" cy="97" r="3"/><circle cx="144" cy="94" r="3.8"/>
+                  <circle cx="158" cy="96" r="3.2"/><circle cx="168" cy="95" r="2.5"/>
+                </g>
+              </g>
+            </g>
+            <circle cx="120" cy="154" r="64" fill="url(#glass)" pointer-events="none"/>
+            <path d="M74 122a54 54 0 0 1 68-20" fill="none" stroke="#fff" stroke-opacity=".22" stroke-width="4" stroke-linecap="round" pointer-events="none"/>
+          </g>
+          <rect x="182" y="226" width="32" height="17" rx="3" fill="#162032" stroke="#334155" stroke-width="1.2"/>
+          <line x1="190" y1="231" x2="206" y2="231" stroke="#475569" stroke-width="1.2"/>
+          <g id="ajar" pointer-events="none">
+            <path d="M188 106a68 68 0 0 1 0 96" fill="none" stroke="#fbbf24" stroke-width="3.5" stroke-dasharray="6 4" stroke-linecap="round"/>
+            <rect x="150" y="144" width="54" height="20" rx="5" fill="#78350f" stroke="#fbbf24" stroke-width="1.2"/>
+            <text x="177" y="158" text-anchor="middle" fill="#fef3c7" font-size="9.5" font-weight="700" font-family="system-ui">OPEN</text>
+          </g>
+        </svg>
+      </div>
 
-<section class="full">
-<h2>Live state machine</h2>
-<svg id="dg" viewBox="0 0 680 250" role="img" aria-label="State diagram of the washing machine"></svg>
-<p class="mut">The highlighted state is where the machine is now. The double-bordered box q5 is the accepting state. Dashed boxes are the paused states. Self-loops are left out here, see the table.</p>
-</section>
+      <div class="cards3" aria-live="polite">
+        <div class="mcard">
+          <div class="mcard-hd"><span>Washer</span><span class="dot" id="dot1"></span></div>
+          <b id="s2">Standby</b>
+        </div>
+        <div class="mcard">
+          <div class="mcard-hd"><span>Door</span><span class="dot" id="dot2"></span></div>
+          <b id="s3">Closed</b>
+        </div>
+        <div class="mcard">
+          <div class="mcard-hd"><span>Phase Timer</span></div>
+          <b id="s4">-</b>
+          <div class="pbar"><span id="pbar"></span></div>
+        </div>
+      </div>
 
-<section>
-<h2>Transition table</h2>
-<div class="scroll">
-<table>
-<thead><tr><th>State</th><th title="Start">s</th><th title="Timer ends">t</th><th title="Door opens">d</th><th title="Door closes">c</th></tr></thead>
-<tbody id="tb"></tbody>
-</table>
-</div>
-</section>
+      <div class="btns">
+        <button class="auto-off" id="auto" aria-pressed="false">&#9654; Auto timer: off</button>
+        <button class="rst" id="reset">Reset<kbd>r</kbd></button>
+      </div>
+      <p id="msg" role="status"></p>
+    </section>
 
-<section>
-<h2>Transition history</h2>
-<p class="trc"><b>Input</b><span id="ti"></span></p>
-<p class="trc"><b>Path</b><span id="to"></span></p>
-<div class="scroll" style="margin-top:10px">
-<table>
-<thead><tr><th>From</th><th>Input</th><th>To</th></tr></thead>
-<tbody id="hb"></tbody>
-</table>
-</div>
-</section>
+    <section>
+      <h2>Test an Input Sequence</h2>
+      <div class="seq-row">
+        <input id="seq" maxlength="200" value="" placeholder="Type s, t, d, c (for example stdcttt)" aria-label="Input sequence" autocomplete="off">
+        <button class="go" id="run">Run from q0</button>
+      </div>
+      <div class="btns">
+        <button class="pri" data-a="s">Start<kbd>s</kbd></button>
+        <button class="tmr" data-a="t">Timer ends<kbd>t</kbd></button>
+        <button class="warn" data-a="d">Door opens<kbd>d</kbd></button>
+        <button class="cls" data-a="c">Door closes<kbd>c</kbd></button>
+      </div>
+      <div class="qrow">
+        <span>Quick tests:</span>
+        <button class="qbtn" data-seq="stttt">stttt <span class="mark"></span></button>
+        <button class="qbtn" data-seq="stdcttt">stdcttt <span class="mark"></span></button>
+        <button class="qbtn" data-seq="sttttd">sttttd <span class="mark"></span></button>
+        <button class="qbtn" data-seq="stdt">stdt <span class="mark"></span></button>
+      </div>
+      <p id="res" role="status"></p>
+    </section>
+  </div>
 
+  <!-- RIGHT COLUMN -->
+  <div class="col">
+    <section>
+      <h2>Live State Machine</h2>
+      <div class="dg-box">
+        <svg id="dg" viewBox="0 0 720 348" role="img" aria-label="State diagram of the washing machine"></svg>
+      </div>
+      <div class="info2">
+        <div class="ibox"><small>Current State</small><b id="s1">q0 Idle</b></div>
+        <div class="ibox"><small>Is Accepting?</small><b id="s5" style="color:var(--mut)">No</b></div>
+      </div>
+      <div class="trcbox">
+        <div><span>Input</span><b id="ti">-</b></div>
+        <div style="margin-top:4px"><span>Path</span><b id="to">q0</b></div>
+      </div>
+    </section>
+
+    <section>
+      <h2>Transition Table</h2>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>State</th><th title="Start">s</th><th title="Timer ends">t</th><th title="Door opens">d</th><th title="Door closes">c</th></tr></thead>
+          <tbody id="tb"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section>
+      <h2>Transition History</h2>
+      <div class="scroll" id="hscroll">
+        <table>
+          <thead><tr><th>From</th><th>Input</th><th>To</th></tr></thead>
+          <tbody id="hb"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
 </div>
+
 </div>
 <script>
 const NM=['Idle','Fill','Wash','Rinse','Spin','Done','Paused (Fill)','Paused (Wash)','Paused (Rinse)','Paused (Spin)'],
 SN=['Idle','Fill','Wash','Rinse','Spin','Done','Pause','Pause','Pause','Pause'],
 DS=['Standby','Water valve open','Drum agitating','Drain and refill','Fast spin','Beep','Everything stopped','Everything stopped','Everything stopped','Everything stopped'],
-DUR=[0,3,5,4,4],LV=[145,50,50,50,125,145],CLS=['','','agi','rin','spin',''],
+DUR=[0,3,5,4,4],LV=[135,42,42,42,112,135],ANG=[-45,0,45,90,135,180],CLS=['','','agi','rin','spin',''],
 $=id=>document.getElementById(id);
 
 function delta(q,a){
@@ -167,23 +326,54 @@ function delta(q,a){
   return a=='c'?q-5:q;
 }
 
-let q=0,ins='',outs='q0',hist=[],last=null,left=0,auto=false,lvl=145;
-const clip=s=>s.length>38?'…'+s.slice(-38):s;
+let q=0,ins='',outs='q0',hist=[],last=null,left=0,auto=false,lvl=135,timerId=null,playId=null;
+const clip=s=>s.length>42?'…'+s.slice(-42):s;
 
-function advance(a){
+function step(a){
   const f=q;
   q=delta(q,a);ins+=a;outs+=' → q'+q;
+  if(q<6)lvl=LV[q];
   hist.unshift([f,a,q]);
   if(hist.length>60)hist.length=60;
   last=[f,a];
   if(q!==f&&q>=1&&q<=4&&f<6)left=DUR[q];
+}
+
+function advance(a){
+  const f=q;
+  step(a);
+  $('seq').value=ins;
+  $('res').textContent='';
+  if(q!==f){
+    $('msg').style.color='var(--acc)';
+    $('msg').textContent='Transition: q'+f+' \u2192 q'+q+' ('+NM[q]+') on input "'+a+'"';
+  }else{
+    $('msg').style.color='var(--mut)';
+    const hint=q==0?'Press Start (s) to begin.':q==5?'Press Door opens (d) to unload clothes.':q>5?'Press Door closes (c) to resume.':'Press Timer ends (t) or Door opens (d).';
+    $('msg').textContent='Self-loop at q'+q+' ('+NM[q]+') on "'+a+'". '+hint;
+  }
   render();
 }
 
+function stopAuto(){
+  auto=false;
+  if(timerId){clearInterval(timerId);timerId=null;}
+  $('auto').textContent='\u25B6 Auto timer: off';
+  $('auto').className='auto-off';
+  $('auto').setAttribute('aria-pressed','false');
+}
+
+function stopPlay(){
+  if(playId){clearTimeout(playId);playId=null;}
+}
+
 function reset(){
-  q=0;ins='';outs='q0';hist=[];last=null;left=0;auto=false;
-  $('auto').textContent='Auto timer: off';
+  stopPlay();
+  q=0;ins='';outs='q0';hist=[];last=null;left=0;lvl=LV[0];
+  stopAuto();
+  $('seq').value='';
   $('res').textContent='';
+  $('msg').textContent='';
   render();
 }
 
@@ -191,78 +381,165 @@ function render(){
   const ph=q>5?q-5:q,hold=q>5;
   if(q<6)lvl=LV[q];
   $('water').style.transform='translateY('+lvl+'px)';
+  $('water').setAttribute('class',hold?'hold':'');
   $('drum').setAttribute('class',CLS[ph]+(hold?' hold':''));
+  $('mach-svg').setAttribute('class',ph==4&&!hold?'vib':'');
+  $('inlet').setAttribute('class',q==1?'on':'');
+  $('suds').setAttribute('class',(ph==2||ph==3)?'on':'');
+  $('swirl').setAttribute('class',(ph==2||ph==4)?'on':'');
+  $('ajar').setAttribute('class',hold?'on':'');
+  $('dial-ptr').style.transform='rotate('+ANG[ph]+'deg)';
   $('disp').textContent='q'+q;
-  $('dtxt').textContent=NM[q];
-  $('ring').style.stroke=hold?'#fbbf24':'#64748b';
+  $('dtxt').textContent=SN[q];
+  $('ring').style.stroke=hold?'#fbbf24':'url(#bezel)';
+  $('latch').style.fill=hold?'#fbbf24':'#64748b';
   const L=$('lamp');
-  L.style.fill=hold?'#fbbf24':q==0?'#64748b':q==5?'#38bdf8':'#34d399';
+  L.style.fill=hold?'#fbbf24':q==0?'#64748b':q==5?'#10b981':'#38bdf8';
   L.setAttribute('class',q==5?'beep':'');
   $('s1').textContent='q'+q+' '+NM[q];
   $('s2').textContent=DS[q];
+  $('dot1').style.background=hold?'#fbbf24':q==5?'#10b981':q>0?'#38bdf8':'#64748b';
   $('s3').textContent=hold?'Open':'Closed';
-  $('s5').textContent=q==5?'Yes, accepts':'No';
-  $('s4').textContent=ph>=1&&ph<=4?(auto?left+' s'+(hold?' (frozen)':''):'manual, press t'):'-';
+  $('dot2').style.background=hold?'#fbbf24':'#10b981';
+  $('s5').textContent=q==5?'Yes':'No';
+  $('s5').className=q==5?'ok':'';
+  $('s5').style.color=q==5?'':'var(--mut)';
+  $('s4').textContent=ph>=1&&ph<=4?(auto?left+' s'+(hold?' (frozen)':''):'manual (t)'):'-';
+  $('pbar').style.width=(ph>=1&&ph<=4?(auto?Math.round((left/DUR[ph])*100):100):0)+'%';
   for(let i=0;i<10;i++){
-    $('n'+i).setAttribute('class','nd'+(i>5?' pz':'')+(i==q?' act':''));
+    const cls=i>5?'pz':'c'+i;
+    $('n'+i).setAttribute('class','nd '+cls+(i==q?' act':''));
     $('r'+i).className=i==q?'cur':'';
   }
   document.querySelectorAll('td.hit').forEach(c=>c.classList.remove('hit'));
-  if(last)$('c'+last[0]+last[1]).classList.add('hit');
+  if(last){
+    const cell=$('c'+last[0]+last[1]);
+    cell.classList.add('hit');
+    setTimeout(()=>cell.classList.remove('hit'),950);
+  }
   $('ti').textContent=ins?clip(ins):'-';
   $('to').textContent=clip(outs);
-  $('hb').innerHTML=hist.length?hist.slice(0,12).map(h=>'<tr><td>q'+h[0]+'</td><td>'+h[1]+'</td><td>q'+h[2]+'</td></tr>').join(''):'<tr><td colspan="3">Press s, t, d or c, or run a sequence, to record transitions.</td></tr>';
+  $('hb').innerHTML=hist.length?hist.map(h=>'<tr><td>q'+h[0]+'</td><td>'+h[1]+'</td><td>q'+h[2]+'</td></tr>').join(''):'<tr><td colspan="3" style="color:var(--mut)">Run a sequence or press Auto timer to record transitions.</td></tr>';
+  $('hscroll').scrollTop=0;
 }
 
 /* transition table */
 $('tb').innerHTML=NM.map((n,i)=>'<tr id="r'+i+'"><td>q'+i+' '+n+(i==0?' (start)':i==5?' (accepting)':'')+'</td>'+
   'stdc'.split('').map(a=>{const t=delta(i,a);return '<td id="c'+i+a+'"'+(t==i?' class="self"':'')+'>q'+t+'</td>'}).join('')+'</tr>').join('');
 
-/* state diagram */
+/* state diagram (formal automata circles + self-loops) */
 (function(){
-  const px=i=>28+(i<6?i:i-5)*108,py=i=>i<6?50:190;
-  let s='<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#94a3b8"/></marker></defs>';
-  const ln=(x1,y1,x2,y2)=>'<line x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'" stroke="#94a3b8" stroke-width="1.4" marker-end="url(#ar)"/>';
-  const tx=(x,y,t,a)=>'<text x="'+x+'" y="'+y+'" text-anchor="'+(a||'middle')+'" class="lb">'+t+'</text>';
+  const R=26,px=i=>72+(i<6?i:i-5)*114,py=i=>i<6?130:265;
+  let s='<defs>'+
+    '<marker id="ar-s" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#38bdf8"/></marker>'+
+    '<marker id="ar-t" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#34d399"/></marker>'+
+    '<marker id="ar-d" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#fbbf24"/></marker>'+
+    '<marker id="ar-c" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#a78bfa"/></marker>'+
+    '<marker id="ar-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#94a3b8"/></marker>'+
+    '</defs>';
+  const pth=(d,c,m)=>'<path d="'+d+'" fill="none" stroke="'+(c||'#94a3b8')+'" stroke-width="1.5" marker-end="url(#ar-'+(m||'n')+')"/>';
+  const tx=(x,y,t,a,c)=>{
+    const w=t.length*8.2+12,bx=a=='end'?x-w+5:a=='start'?x-5:x-w/2;
+    return '<rect x="'+bx+'" y="'+(y-13)+'" width="'+w+'" height="18" rx="4" class="lb-bg"/><text x="'+x+'" y="'+y+'" text-anchor="'+(a||'middle')+'" class="lb" style="fill:'+(c||'#e2e8f0')+'">'+t+'</text>';
+  };
+  const loopTop=(cx,cy,t)=>pth('M'+(cx-10)+' '+(cy-R+2)+' C'+(cx-22)+' '+(cy-R-34)+' '+(cx+22)+' '+(cy-R-34)+' '+(cx+10)+' '+(cy-R+2),'#64748b','n')+tx(cx,cy-R-32,t);
+  const loopBot=(cx,cy,t)=>pth('M'+(cx-10)+' '+(cy+R-2)+' C'+(cx-22)+' '+(cy+R+34)+' '+(cx+22)+' '+(cy+R+34)+' '+(cx+10)+' '+(cy+R-2),'#64748b','n')+tx(cx,cy+R+40,t);
   for(let i=0;i<10;i++){
-    const x=px(i),y=py(i);
-    s+='<g id="n'+i+'" class="nd"><rect x="'+x+'" y="'+y+'" width="84" height="46" rx="8"/>'+(i==5?'<rect x="'+(x+4)+'" y="'+(y+4)+'" width="76" height="38" rx="5"/>':'')+
-      '<text x="'+(x+42)+'" y="'+(y+19)+'" text-anchor="middle" class="t1">q'+i+'</text>'+
-      '<text x="'+(x+42)+'" y="'+(y+35)+'" text-anchor="middle" class="t2">'+SN[i]+'</text></g>';
+    const cx=px(i),cy=py(i);
+    s+='<g id="n'+i+'" class="nd '+(i>5?'pz':'c'+i)+'"><circle cx="'+cx+'" cy="'+cy+'" r="'+R+'"/>'+(i==5?'<circle cx="'+cx+'" cy="'+cy+'" r="'+(R-5)+'"/>':'')+
+      '<text x="'+cx+'" y="'+(cy-2)+'" text-anchor="middle" class="t1">q'+i+'</text>'+
+      '<text x="'+cx+'" y="'+(cy+12)+'" text-anchor="middle" class="t2">'+SN[i]+'</text></g>';
   }
-  s+=ln(4,73,26,73);
+  s+=pth('M14 130L'+(px(0)-R-2)+' 130','#94a3b8','n')+tx(26,122,'start');
   for(let i=0;i<5;i++){
-    s+=ln(px(i)+87,73,px(i+1)-3,73)+tx(px(i)+96,65,i?'t':'s');
+    const x1=px(i)+R+1,x2=px(i+1)-R-2,col=i?'#34d399':'#38bdf8',mk=i?'t':'s';
+    s+=pth('M'+x1+' 130L'+x2+' 130',col,mk)+tx((x1+x2)/2,122,i?'t':'s','',col);
   }
   for(let i=1;i<5;i++){
-    const cx=px(i)+42;
-    s+=ln(cx-14,98,cx-14,188)+ln(cx+14,188,cx+14,98)+tx(cx-20,146,'d','end')+tx(cx+20,146,'c','start');
+    const cx=px(i),y1=py(i)+R-1,y2=py(i+5)-R+1;
+    s+=pth('M'+(cx-8)+' '+y1+' Q'+(cx-24)+' 197 '+(cx-8)+' '+y2,'#fbbf24','d')+tx(cx-24,201,'d','end','#fbbf24');
+    s+=pth('M'+(cx+8)+' '+y2+' Q'+(cx+24)+' 197 '+(cx+8)+' '+y1,'#a78bfa','c')+tx(cx+24,201,'c','start','#a78bfa');
   }
-  s+='<path d="M'+(px(5)+42)+' 48V24H'+(px(0)+42)+'V48" fill="none" stroke="#94a3b8" stroke-width="1.4" marker-end="url(#ar)"/>'+tx(340,16,'d: door opens, clothes out');
+  s+=pth('M'+(px(5)-10)+' '+(py(5)-R+2)+' Q357 6 '+(px(0)+10)+' '+(py(0)-R+2),'#fbbf24','d')+tx(357,46,'d (door opens, clothes out)','middle','#fbbf24');
+  s+=loopBot(px(0),py(0),'t, d, c');
+  for(let i=1;i<5;i++)s+=loopTop(px(i),py(i),'s, c');
+  s+=loopBot(px(5),py(5),'s, t, c');
+  for(let i=6;i<10;i++)s+=loopBot(px(i),py(i),'s, t, d');
   $('dg').innerHTML=s;
 })();
 
 /* controls */
-document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>advance(b.dataset.a));
-$('reset').onclick=reset;
-$('auto').onclick=()=>{auto=!auto;$('auto').textContent='Auto timer: '+(auto?'on':'off');render()};
-setInterval(()=>{if(auto&&q>=1&&q<=4){if(--left<=0)advance('t');else render()}},1000);
+document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{
+  stopPlay();
+  $('seq').value+=b.dataset.a;
+  $('res').className='';
+  $('res').textContent='Ready: "'+$('seq').value+'". Click Run from q0 to start.';
+});
+$('reset').onclick=()=>{reset();document.querySelectorAll('[data-seq] .mark').forEach(m=>{m.textContent='';m.className='mark'})};
+$('auto').onclick=()=>{
+  stopPlay();
+  if(auto){stopAuto();}
+  else{
+    auto=true;
+    $('auto').textContent='\u23F8 Auto timer: on';
+    $('auto').className='auto-on';
+    $('auto').setAttribute('aria-pressed','true');
+    if(q==0)advance('s');
+    timerId=setInterval(()=>{if(auto&&q>=1&&q<=4){if(--left<=0)advance('t');else render()}},1000);
+  }
+  render();
+};
 
 $('run').onclick=()=>{
-  const v=$('seq').value.trim().toLowerCase(),r=$('res');
+  const v=$('seq').value.replace(/\s+/g,'').toLowerCase(),r=$('res');
+  if(!v){r.className='err';r.textContent='Enter a sequence using s, t, d and c.';return}
+  if(v.length>200){r.className='err';r.textContent='Sequence is too long (max 200 symbols).';return}
   if(!/^[stdc]+$/.test(v)){r.className='err';r.textContent='Use only the letters s, t, d and c.';return}
   reset();
-  for(const a of v)advance(a);
-  r.className=q==5?'ok':'err';
-  r.textContent='Final state: q'+q+'  |  '+(q==5?'Accepted':'Rejected');
+  $('seq').value=v;
+  r.className='';
+  r.textContent='Running sequence: '+v+' ...';
+  let i=0;
+  function nextStep(){
+    if(i>=v.length){
+      playId=null;
+      const ok=q==5;
+      r.className=ok?'ok':'err';
+      r.textContent='Final state: q'+q+'  |  '+(ok?'Accepted \u2713':'Rejected \u2717');
+      return;
+    }
+    advance(v[i++]);
+    $('seq').value=v;
+    if(i<v.length){
+      r.textContent='Running ('+i+'/'+v.length+'): '+v;
+      playId=setTimeout(nextStep,900);
+    }else{
+      playId=null;
+      const ok=q==5;
+      r.className=ok?'ok':'err';
+      r.textContent='Final state: q'+q+'  |  '+(ok?'Accepted \u2713':'Rejected \u2717');
+      const btn=document.querySelector('[data-seq="'+v+'"] .mark');
+      if(btn){btn.className='mark '+(ok?'ok':'err');btn.textContent=ok?'\u2713':'\u2717';}
+    }
+  }
+  playId=setTimeout(nextStep,350);
 };
 $('seq').onkeydown=e=>{if(e.key=='Enter')$('run').click()};
-document.querySelectorAll('[data-seq]').forEach(b=>b.onclick=()=>{$('seq').value=b.dataset.seq;$('run').click()});
+document.querySelectorAll('[data-seq]').forEach(b=>b.onclick=()=>{
+  stopPlay();
+  $('seq').value=b.dataset.seq;
+  $('res').className='';
+  $('res').textContent='Loaded "'+b.dataset.seq+'". Click Run from q0 to start.';
+});
 document.addEventListener('keydown',e=>{
-  if(e.target.tagName=='INPUT'||e.ctrlKey||e.metaKey||e.altKey)return;
+  if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)||e.target.isContentEditable||e.ctrlKey||e.metaKey||e.altKey)return;
   const k=e.key.toLowerCase();
-  if(k.length==1&&'stdc'.includes(k))advance(k);
-  else if(k=='r')reset();
+  if(k.length==1&&'stdc'.includes(k)){
+    stopPlay();
+    $('seq').value+=k;
+    $('res').className='';
+    $('res').textContent='Ready: "'+$('seq').value+'". Click Run from q0 to start.';
+  }else if(k=='r'){reset();document.querySelectorAll('[data-seq] .mark').forEach(m=>{m.textContent='';m.className='mark'});}
 });
 
 render();
