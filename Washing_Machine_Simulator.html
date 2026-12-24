@@ -357,7 +357,7 @@ function step(a){
   hist.unshift([f,a,q]);
   if(hist.length>60)hist.length=60;
   last=[f,a];
-  if(q!==f&&q>=1&&q<=4&&f<6)left=DUR[q]*60;
+  if(q!==f&&q>=1&&q<=4&&f<6)left=DUR[q];
 }
 
 function advance(a){
