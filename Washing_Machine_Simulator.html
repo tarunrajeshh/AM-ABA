@@ -52,10 +52,6 @@ button:hover{border-color:var(--acc)}
 button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .go{background:#059669;border-color:#10b981;color:#fff;font-weight:600}
 .go:hover{background:#047857}
-.auto-off{background:#1e293b;color:#cbd5e1;border-color:#334155}
-.auto-off:hover{background:#283548;border-color:#475569}
-.auto-on{background:#10b981;color:#052e16;border-color:#34d399;font-weight:600}
-.auto-on:hover{background:#059669;color:#fff}
 .pri{background:#0284c7;border-color:#38bdf8}
 .tmr{background:#0d9488;border-color:#34d399}
 .warn{background:#b45309;border-color:#fbbf24}
@@ -243,7 +239,6 @@ td.hit{background:#059669;color:#fff;font-weight:600;transition:background .3s}
       </div>
 
       <div class="btns">
-        <button class="auto-off" id="auto" aria-pressed="false">&#9654; Auto timer: off</button>
         <button class="rst" id="reset">Reset<kbd>r</kbd></button>
       </div>
       <p id="msg" role="status"></p>
@@ -329,7 +324,7 @@ td.hit{background:#059669;color:#fff;font-weight:600;transition:background .3s}
 const NM=['Idle','Fill','Wash','Rinse','Spin','Done','Paused (Fill)','Paused (Wash)','Paused (Rinse)','Paused (Spin)'],
 SN=['Idle','Fill','Wash','Rinse','Spin','Done','Pause','Pause','Pause','Pause'],
 DS=['Standby','Water valve open','Drum agitating','Drain and refill','Fast spin','Beep','Everything stopped','Everything stopped','Everything stopped','Everything stopped'],
-DUR=[0,4,5,4,4],LV=[135,42,42,42,112,135],ANG=[-45,0,45,90,135,180],CLS=['','','agi','rin','spin',''],
+LV=[135,42,42,42,112,135],ANG=[-45,0,45,90,135,180],CLS=['','','agi','rin','spin',''],
 $=id=>document.getElementById(id);
 
 function delta(q,a){
@@ -340,7 +335,7 @@ function delta(q,a){
 }
 
 let finishedPhase=0, deadline=0;
-let q=0,ins='',outs='q0',hist=[],last=null,left=0,auto=false,lvl=135,timerId=null,playId=null;
+let q=0,ins='',outs='q0',hist=[],last=null,left=0,lvl=135,playId=null;
 const clip=s=>s.length>42?'…'+s.slice(-42):s;
 
 function step(a){
@@ -350,7 +345,6 @@ function step(a){
   hist.unshift([f,a,q]);
   if(hist.length>60)hist.length=60;
   last=[f,a];
-  if(q!==f&&q>=1&&q<=4&&f<6)left=DUR[q];
 }
 
 function advance(a){
@@ -369,14 +363,6 @@ function advance(a){
   render();
 }
 
-function stopAuto(){
-  auto=false;
-  if(timerId){clearInterval(timerId);timerId=null;}
-  $('auto').textContent='\u25B6 Auto timer: off';
-  $('auto').className='auto-off';
-  $('auto').setAttribute('aria-pressed','false');
-}
-
 let timedSeconds=0;
 function stopPlay(){
   timedSeconds=0;
@@ -388,7 +374,6 @@ function reset(){
   finishedPhase=0;
   stopPlay();
   q=0;ins='';outs='q0';hist=[];last=null;left=0;lvl=LV[0];
-  stopAuto();
   $('seq').value='';
   $('res').textContent='';
   $('msg').textContent='';
@@ -422,8 +407,8 @@ function render(){
   $('s5').textContent=q==5?'Yes':'No';
   $('s5').className=q==5?'ok':'';
   $('s5').style.color=q==5?'':'var(--mut)';
-  $('s4').textContent=ph>=1&&ph<=4?(auto?left+'s'+(hold?' (paused)':''):'manual (t)'):'-';
-  $('pbar').style.width=(ph>=1&&ph<=4?(auto?Math.round((left/DUR[ph])*100):100):0)+'%';
+  $('s4').textContent=ph>=1&&ph<=4?'manual (t)':'-';
+  $('pbar').style.width='0%';
   if(timedSeconds){
     $('s4').textContent=left+'s'+(hold?' (paused)':'');
     $('pbar').style.width=(left/timedSeconds*100)+'%';
@@ -451,7 +436,7 @@ function render(){
   }
   $('ti').textContent=ins?clip(ins):'-';
   $('to').textContent=clip(outs);
-  $('hb').innerHTML=hist.length?hist.map(h=>'<tr><td>q'+h[0]+'</td><td>'+h[1]+'</td><td>q'+h[2]+'</td></tr>').join(''):'<tr><td colspan="3" style="color:var(--mut)">Run a sequence or press Auto timer to record transitions.</td></tr>';
+  $('hb').innerHTML=hist.length?hist.map(h=>'<tr><td>q'+h[0]+'</td><td>'+h[1]+'</td><td>q'+h[2]+'</td></tr>').join(''):'<tr><td colspan="3" style="color:var(--mut)">Run a sequence to record transitions.</td></tr>';
   $('hscroll').scrollTop=0;
 }
 
@@ -503,7 +488,7 @@ $('tb').innerHTML=NM.map((n,i)=>'<tr id="r'+i+'"><td>q'+i+' '+n+(i==0?' (start)'
 /* controls */
 let pausedMs=0;
 function liveDoor(a){
-  if((!auto&&!timedSeconds)||!['d','c'].includes(a))return false;
+  if(!timedSeconds||!['d','c'].includes(a))return false;
   const original=$('seq').value;
   if(a==='d'&&q<=4)pausedMs=Math.max(0,deadline-performance.now());
   if(a==='c'&&q>5)deadline=performance.now()+pausedMs;
@@ -519,35 +504,6 @@ document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{
   $('res').textContent='Ready: "'+$('seq').value+'". Click Run from q0 to start.';
 });
 $('reset').onclick=()=>{reset();document.querySelectorAll('[data-seq] .mark').forEach(m=>{m.textContent='';m.className='mark'})};
-$('auto').onclick=()=>{
-  stopPlay();
-  if(auto){stopAuto();}
-  else{
-    if(q===5)reset();
-    finishedPhase=0;
-    auto=true;
-    $('auto').textContent='\u23F8 Auto timer: on';
-    $('auto').className='auto-on';
-    $('auto').setAttribute('aria-pressed','true');
-    if(q==0)advance('s');
-    deadline=performance.now()+left*1000;
-    timerId=setInterval(()=>{
-      if(q<1||q>4)return;
-      const remaining=Math.max(0,(deadline-performance.now())/1000);
-      if(remaining<=0){
-        advance('t');
-        if(q===5){
-          stopAuto();
-          render();
-        }else deadline=performance.now()+left*1000;
-      }else if(Math.ceil(remaining)!==left){
-        left=Math.ceil(remaining);
-        render();
-      }
-    },50);
-  }
-  render();
-};
 
 $('add-time').onclick=()=>{
   stopPlay();
