@@ -273,7 +273,7 @@ td.hit{background:#059669;color:#fff;font-weight:600;transition:background .3s}
     <section>
       <h2>Test an Input Sequence</h2>
       <div class="seq-row">
-        <input id="seq" maxlength="200" value="" placeholder="Type s, t, d, c (for example stdcttt)" aria-label="Input sequence" autocomplete="off">
+        <input id="seq" maxlength="200" value="" placeholder="Try stt4 or s2543" aria-label="Input sequence" autocomplete="off">
         <button class="go" id="run">Run from q0</button>
       </div>
       <div class="btns">
@@ -283,7 +283,20 @@ td.hit{background:#059669;color:#fff;font-weight:600;transition:background .3s}
         <button class="cls" data-a="c">Door closes<kbd>c</kbd></button>
       </div>
       <div class="qrow">
+        <label for="wait-time">Timer</label>
+        <select id="wait-time" aria-label="Timer seconds" style="background:var(--inner);color:var(--tx);padding:6px;border:1px solid var(--line);border-radius:6px">
+          <option value="1">1s</option><option value="2">2s</option><option value="3">3s</option>
+          <option value="4" selected>4s</option><option value="5">5s</option><option value="6">6s</option>
+          <option value="7">7s</option><option value="8">8s</option><option value="9">9s</option>
+        </select>
+        <button id="add-time" class="tmr">Add timer</button>
+        <strong id="countdown" role="timer" style="color:var(--acc)"></strong>
+      </div>
+      <p style="font-size:12px;color:var(--mut);margin-top:8px">Each digit (1–9) waits that many seconds, then sends t. Try <b>stt4</b> for 4 seconds of Rinse.</p>
+      <div class="qrow">
         <span>Quick tests:</span>
+        <button class="qbtn" data-seq="stt4">stt4 <span class="mark"></span></button>
+        <button class="qbtn" data-seq="s2543">s2543 <span class="mark"></span></button>
         <button class="qbtn" data-seq="stttt">stttt <span class="mark"></span></button>
         <button class="qbtn" data-seq="stdcttt">stdcttt <span class="mark"></span></button>
         <button class="qbtn" data-seq="sttttd">sttttd <span class="mark"></span></button>
@@ -347,6 +360,7 @@ function delta(q,a){
   return a=='c'?q-5:q;
 }
 
+let finishedPhase=0, deadline=0;
 let q=0,ins='',outs='q0',hist=[],last=null,left=0,auto=false,singlePhaseRun=false,lvl=135,timerId=null,playId=null;
 const clip=s=>s.length>42?'…'+s.slice(-42):s;
 
@@ -384,11 +398,16 @@ function stopAuto(){
   $('auto').setAttribute('aria-pressed','false');
 }
 
+let timedSeconds=0;
 function stopPlay(){
+  timedSeconds=0;
+  $('countdown').textContent='';
   if(playId){clearTimeout(playId);playId=null;}
 }
 
 function reset(){
+  finishedPhase=0;
+  $('duration-msg').textContent='Set 1–9 seconds, then run one phase or use Auto timer for a full cycle.';
   stopPlay();
   q=0;ins='';outs='q0';hist=[];last=null;left=0;singlePhaseRun=false;lvl=LV[0];
   stopAuto();
@@ -427,6 +446,20 @@ function render(){
   $('s5').style.color=q==5?'':'var(--mut)';
   $('s4').textContent=ph>=1&&ph<=4?(auto?left+'s'+(hold?' (paused)':''):'manual (t)'):'-';
   $('pbar').style.width=(ph>=1&&ph<=4?(auto?Math.round((left/DUR[ph])*100):100):0)+'%';
+  if(timedSeconds){
+    $('s4').textContent=left+'s'+(hold?' (paused)':'');
+    $('pbar').style.width=(left/timedSeconds*100)+'%';
+    $('countdown').textContent=NM[ph]+' · '+$('s4').textContent;
+  }
+  if(finishedPhase){
+    $('s4').textContent='0s';
+    $('pbar').style.width='0%';
+    $('s2').textContent=NM[finishedPhase]+' complete';
+    $('drum').setAttribute('class','hold');
+    $('mach-svg').setAttribute('class','');
+    $('swirl').setAttribute('class','');
+    $('water').setAttribute('class','hold');
+  }
   for(let i=0;i<10;i++){
     const cls=i>5?'pz':'c'+i;
     $('n'+i).setAttribute('class','nd '+cls+(i==q?' act':''));
@@ -490,14 +523,25 @@ $('tb').innerHTML=NM.map((n,i)=>'<tr id="r'+i+'"><td>q'+i+' '+n+(i==0?' (start)'
 })();
 
 /* controls */
+let pausedMs=0;
+function liveDoor(a){
+  if((!auto&&!timedSeconds)||!['d','c'].includes(a))return false;
+  const original=$('seq').value;
+  if(a==='d'&&q<=4)pausedMs=Math.max(0,deadline-performance.now());
+  if(a==='c'&&q>5)deadline=performance.now()+pausedMs;
+  advance(a);
+  if(timedSeconds)$('seq').value=original;
+  return true;
+}
 document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{
+  if(liveDoor(b.dataset.a))return;
   stopPlay();
   $('seq').value+=b.dataset.a;
   $('res').className='';
   $('res').textContent='Ready: "'+$('seq').value+'". Click Run from q0 to start.';
 });
 $('reset').onclick=()=>{reset();document.querySelectorAll('[data-seq] .mark').forEach(m=>{m.textContent='';m.className='mark'})};
-$('apply-duration').onclick=()=>{
+function saveDuration(){
   const phase=Number($('phase-select').value);
   const seconds=Number($('phase-seconds').value);
   if(!Number.isInteger(seconds)||seconds<1||seconds>9){
@@ -506,22 +550,30 @@ $('apply-duration').onclick=()=>{
     return;
   }
   DUR[phase]=seconds;
-  if(q===phase&&auto)left=seconds;
+  if(q===phase||q===phase+5){
+    pausedMs=seconds*1000;
+    left=seconds;
+    deadline=performance.now()+seconds*1000;
+  }
   $('duration-msg').style.color='var(--ok)';
   $('duration-msg').textContent=NM[phase]+' will run for '+seconds+' second'+(seconds===1?'':'s')+' before the timer sends input t.';
   render();
-};
+  return true;
+}
+$('apply-duration').onclick=saveDuration;
 $('phase-select').onchange=()=>{
   const phase=Number($('phase-select').value);
   $('phase-seconds').value=DUR[phase];
 };
 $('phase-seconds').onkeydown=e=>{if(e.key==='Enter')$('apply-duration').click()};
 $('run-phase').onclick=()=>{
+  if(!saveDuration())return;
   const phase=Number($('phase-select').value);
   stopPlay();
   reset();
   const route='s'+'t'.repeat(phase-1);
   for(const symbol of route)step(symbol);
+  $('seq').value=ins;
   left=DUR[phase];
   singlePhaseRun=true;
   $('duration-msg').style.color='var(--acc)';
@@ -532,32 +584,61 @@ $('auto').onclick=()=>{
   stopPlay();
   if(auto){stopAuto();}
   else{
+    if(q===5)reset();
+    if(finishedPhase)$('duration-msg').textContent='';
+    finishedPhase=0;
     auto=true;
     $('auto').textContent='\u23F8 Auto timer: on';
     $('auto').className='auto-on';
     $('auto').setAttribute('aria-pressed','true');
     if(q==0)advance('s');
+    deadline=performance.now()+left*1000;
     timerId=setInterval(()=>{
-      if(auto&&q>=1&&q<=4){
-        if(--left<=0){
-          advance('t');
-          if(singlePhaseRun){
-            singlePhaseRun=false;
-            stopAuto();
-            render();
-          }
-        }else render();
+      if(q<1||q>4)return;
+      const remaining=Math.max(0,(deadline-performance.now())/1000);
+      if(remaining<=0){
+        const phase=q;
+        advance('t');
+        if(singlePhaseRun||q===5){
+          if(singlePhaseRun)finishedPhase=phase;
+          singlePhaseRun=false;
+          stopAuto();
+          $('duration-msg').textContent=NM[phase]+' complete. Timer sent t → q'+q+' ('+NM[q]+').';
+          render();
+        }else deadline=performance.now()+left*1000;
+      }else if(Math.ceil(remaining)!==left){
+        left=Math.ceil(remaining);
+        render();
       }
-    },1000);
+    },50);
   }
   render();
 };
 
+$('add-time').onclick=()=>{
+  stopPlay();
+  const field=$('seq');
+  if(field.value.length>=field.maxLength)return;
+  field.setRangeText($('wait-time').value,field.selectionStart,field.selectionEnd,'end');
+  field.focus();
+  $('res').textContent='';
+};
+$('seq').oninput=()=>{stopPlay();$('res').textContent='';};
 $('run').onclick=()=>{
   const v=$('seq').value.replace(/\s+/g,'').toLowerCase(),r=$('res');
   if(!v){r.className='err';r.textContent='Enter a sequence using s, t, d and c.';return}
   if(v.length>200){r.className='err';r.textContent='Sequence is too long (max 200 symbols).';return}
-  if(!/^[stdc]+$/.test(v)){r.className='err';r.textContent='Use only the letters s, t, d and c.';return}
+  if(!/^[stdc1-9]+$/.test(v)){r.className='err';r.textContent='Use s, t, d, c or timer digits 1–9.';return}
+  let state=0;
+  for(const token of v){
+    const timed=/[1-9]/.test(token);
+    if(timed&&(state<1||state>4)){
+      r.className='err';
+      r.textContent='Cannot time '+NM[state]+'. Start with s or resume a paused phase with c.';
+      return;
+    }
+    state=delta(state,timed?'t':token);
+  }
   reset();
   $('seq').value=v;
   r.className='';
@@ -571,11 +652,27 @@ $('run').onclick=()=>{
       r.textContent='Final state: q'+q+'  |  '+(ok?'Accepted \u2713':'Rejected \u2717');
       return;
     }
-    advance(v[i++]);
+    // A duration schedules a single DFA event. Start timing as soon as the phase is entered.
+    if(/[1-9]/.test(v[i])){
+      if(!timedSeconds){
+        timedSeconds=left=Number(v[i]);
+        deadline=performance.now()+left*1000;
+        render();
+      }
+      if(q>5){playId=setTimeout(nextStep,50);return;}
+      const remaining=Math.max(0,Math.ceil((deadline-performance.now())/1000));
+      if(remaining!==left){left=remaining;render();}
+      if(left){playId=setTimeout(nextStep,50);return;}
+      timedSeconds=0;
+      if(i===v.length-1)finishedPhase=q;
+      $('countdown').textContent=finishedPhase?NM[q]+' · 0s':'';
+      advance('t');
+    }else advance(v[i]);
+    i++;
     $('seq').value=v;
     if(i<v.length){
       r.textContent='Running ('+i+'/'+v.length+'): '+v;
-      playId=setTimeout(nextStep,900);
+      playId=setTimeout(nextStep,/[1-9]/.test(v[i])?0:900);
     }else{
       playId=null;
       const ok=q==5;
@@ -598,6 +695,7 @@ document.addEventListener('keydown',e=>{
   if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)||e.target.isContentEditable||e.ctrlKey||e.metaKey||e.altKey)return;
   const k=e.key.toLowerCase();
   if(k.length==1&&'stdc'.includes(k)){
+    if(liveDoor(k))return;
     stopPlay();
     $('seq').value+=k;
     $('res').className='';
