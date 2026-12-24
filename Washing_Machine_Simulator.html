@@ -47,12 +47,6 @@ h2{font-size:14.5px;font-weight:600;margin:0 0 12px;color:#e2e8f0}
 
 /* buttons & inputs */
 .btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center}
-.duration-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px;padding:10px 12px;background:var(--inner);border:1px solid var(--line);border-radius:9px}
-.duration-row label,.duration-row span{font-size:12px;color:var(--mut)}
-.duration-row select,.duration-row input{padding:7px 9px;border-radius:7px;border:1px solid var(--line);background:#0e1525;color:var(--tx);font:inherit}
-.duration-row input{width:82px}
-.duration-row button{padding:7px 10px}
-#duration-msg{font-size:12px;color:var(--acc);margin:7px 0 0}
 button{padding:7px 12px;border-radius:8px;border:1px solid var(--line);background:#151f33;color:var(--tx);font:inherit;font-size:13px;cursor:pointer;transition:border-color .2s,background .2s}
 button:hover{border-color:var(--acc)}
 button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
@@ -252,21 +246,6 @@ td.hit{background:#059669;color:#fff;font-weight:600;transition:background .3s}
         <button class="auto-off" id="auto" aria-pressed="false">&#9654; Auto timer: off</button>
         <button class="rst" id="reset">Reset<kbd>r</kbd></button>
       </div>
-      <div class="duration-row">
-        <label for="phase-select">Run phase</label>
-        <select id="phase-select">
-          <option value="1">Fill (q1)</option>
-          <option value="2">Wash (q2)</option>
-          <option value="3">Rinse (q3)</option>
-          <option value="4">Spin (q4)</option>
-        </select>
-        <label for="phase-seconds">for</label>
-        <input id="phase-seconds" type="number" min="1" max="9" step="1" value="4" inputmode="numeric">
-        <span>seconds</span>
-        <button id="apply-duration">Set duration</button>
-        <button class="go" id="run-phase">Run selected phase</button>
-      </div>
-      <p id="duration-msg" role="status">Set 1–9 seconds, then run one phase or use Auto timer for a full cycle.</p>
       <p id="msg" role="status"></p>
     </section>
 
@@ -361,7 +340,7 @@ function delta(q,a){
 }
 
 let finishedPhase=0, deadline=0;
-let q=0,ins='',outs='q0',hist=[],last=null,left=0,auto=false,singlePhaseRun=false,lvl=135,timerId=null,playId=null;
+let q=0,ins='',outs='q0',hist=[],last=null,left=0,auto=false,lvl=135,timerId=null,playId=null;
 const clip=s=>s.length>42?'…'+s.slice(-42):s;
 
 function step(a){
@@ -407,9 +386,8 @@ function stopPlay(){
 
 function reset(){
   finishedPhase=0;
-  $('duration-msg').textContent='Set 1–9 seconds, then run one phase or use Auto timer for a full cycle.';
   stopPlay();
-  q=0;ins='';outs='q0';hist=[];last=null;left=0;singlePhaseRun=false;lvl=LV[0];
+  q=0;ins='';outs='q0';hist=[];last=null;left=0;lvl=LV[0];
   stopAuto();
   $('seq').value='';
   $('res').textContent='';
@@ -541,51 +519,11 @@ document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{
   $('res').textContent='Ready: "'+$('seq').value+'". Click Run from q0 to start.';
 });
 $('reset').onclick=()=>{reset();document.querySelectorAll('[data-seq] .mark').forEach(m=>{m.textContent='';m.className='mark'})};
-function saveDuration(){
-  const phase=Number($('phase-select').value);
-  const seconds=Number($('phase-seconds').value);
-  if(!Number.isInteger(seconds)||seconds<1||seconds>9){
-    $('duration-msg').style.color='var(--err)';
-    $('duration-msg').textContent='Enter a whole number from 1 to 9 seconds.';
-    return;
-  }
-  DUR[phase]=seconds;
-  if(q===phase||q===phase+5){
-    pausedMs=seconds*1000;
-    left=seconds;
-    deadline=performance.now()+seconds*1000;
-  }
-  $('duration-msg').style.color='var(--ok)';
-  $('duration-msg').textContent=NM[phase]+' will run for '+seconds+' second'+(seconds===1?'':'s')+' before the timer sends input t.';
-  render();
-  return true;
-}
-$('apply-duration').onclick=saveDuration;
-$('phase-select').onchange=()=>{
-  const phase=Number($('phase-select').value);
-  $('phase-seconds').value=DUR[phase];
-};
-$('phase-seconds').onkeydown=e=>{if(e.key==='Enter')$('apply-duration').click()};
-$('run-phase').onclick=()=>{
-  if(!saveDuration())return;
-  const phase=Number($('phase-select').value);
-  stopPlay();
-  reset();
-  const route='s'+'t'.repeat(phase-1);
-  for(const symbol of route)step(symbol);
-  $('seq').value=ins;
-  left=DUR[phase];
-  singlePhaseRun=true;
-  $('duration-msg').style.color='var(--acc)';
-  $('duration-msg').textContent='Running '+NM[phase]+' for '+DUR[phase]+' second'+(DUR[phase]===1?'':'s')+'. The timer will send t when it reaches zero.';
-  $('auto').click();
-};
 $('auto').onclick=()=>{
   stopPlay();
   if(auto){stopAuto();}
   else{
     if(q===5)reset();
-    if(finishedPhase)$('duration-msg').textContent='';
     finishedPhase=0;
     auto=true;
     $('auto').textContent='\u23F8 Auto timer: on';
@@ -597,13 +535,9 @@ $('auto').onclick=()=>{
       if(q<1||q>4)return;
       const remaining=Math.max(0,(deadline-performance.now())/1000);
       if(remaining<=0){
-        const phase=q;
         advance('t');
-        if(singlePhaseRun||q===5){
-          if(singlePhaseRun)finishedPhase=phase;
-          singlePhaseRun=false;
+        if(q===5){
           stopAuto();
-          $('duration-msg').textContent=NM[phase]+' complete. Timer sent t → q'+q+' ('+NM[q]+').';
           render();
         }else deadline=performance.now()+left*1000;
       }else if(Math.ceil(remaining)!==left){
