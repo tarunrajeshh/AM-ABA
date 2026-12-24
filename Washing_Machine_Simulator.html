@@ -76,6 +76,17 @@ input{flex:1;min-width:0;padding:8px 12px;border-radius:8px;border:1px solid var
 .nd circle{fill:#111c30;stroke:#475569;stroke-width:1.6;transition:fill .25s,stroke .25s,filter .25s}
 .nd.c0 circle{stroke:#64748b}.nd.c1 circle{stroke:#38bdf8}.nd.c2 circle{stroke:#a78bfa}
 .nd.c3 circle{stroke:#2dd4bf}.nd.c4 circle{stroke:#34d399}.nd.c5 circle{stroke:#10b981}
+.nd.trap circle{fill:#311622;stroke:var(--err)}
+.nd.trap.act circle{fill:#801d39;stroke:var(--err);filter:drop-shadow(0 0 7px #fb718588)}
+.dg-box{overflow-x:auto}
+.dg-box #dg{min-width:540px}
+.matrix{overflow:auto}
+.matrix table{font-size:12px;white-space:nowrap}
+.matrix th,.matrix td{padding:6px 4px;text-align:center}
+.matrix tr>:first-child{position:sticky;left:0;background:var(--panel);text-align:left}
+.matrix tr.cur>:first-child{background:#09322b}
+.matrix th:nth-child(n+6){color:#34d399}
+.matrix td.trap:not(.hit){color:#fb9caf}
 .nd.pz circle{fill:#1f160b;stroke:#f59e0b;stroke-dasharray:4 3}
 .nd.act circle{fill:#064e3b;stroke:#34d399;stroke-width:2.6;filter:drop-shadow(0 0 8px rgba(16,185,129,.7))}
 .t1{fill:var(--tx);font:600 12px system-ui}.t2{fill:#cbd5e1;font:10px system-ui}.lb{fill:#e2e8f0;font:600 13.5px monospace}.lb-bg{fill:#0f172a;stroke:#1e293b;stroke-width:1}
@@ -138,7 +149,7 @@ td.hit{background:#059669;color:#fff;font-weight:600;transition:background .3s}
     </div>
     <h1>Visual Washing Machine Controller using a DFA</h1>
   </div>
-  <span class="pill"><i></i>10 States &middot; &Sigma; = {s, t, d, c} &middot; Start q0 &middot; F = {q5}</span>
+  <span class="pill"><i></i>11 States &middot; &Sigma; = {s, t, d, c, 1–9} &middot; Start q0 &middot; F = {q5}</span>
 </header>
 
 <div class="cols">
@@ -266,7 +277,7 @@ td.hit{background:#059669;color:#fff;font-weight:600;transition:background .3s}
         <button id="add-time" class="tmr">Add timer</button>
         <strong id="countdown" role="timer" style="color:var(--acc)"></strong>
       </div>
-      <p style="font-size:12px;color:var(--mut);margin-top:8px">Each digit (1–9) waits that many seconds, then sends t. Try <b>stt4</b> for 4 seconds of Rinse.</p>
+      <p style="font-size:12px;color:var(--mut);margin-top:8px">In Fill, Wash, Rinse or Spin, a digit waits 1–9 seconds and advances one phase. Elsewhere it enters q10. Try <b>stt4</b> for 4 seconds of Rinse.</p>
       <div class="qrow">
         <span>Quick tests:</span>
         <button class="qbtn" data-seq="stt4">stt4 <span class="mark"></span></button>
@@ -285,7 +296,7 @@ td.hit{background:#059669;color:#fff;font-weight:600;transition:background .3s}
     <section>
       <h2>Live State Machine</h2>
       <div class="dg-box">
-        <svg id="dg" viewBox="0 0 720 348" role="img" aria-label="State diagram of the washing machine"></svg>
+        <svg id="dg" viewBox="0 0 720 496" role="img" aria-label="State diagram of the washing machine"></svg>
       </div>
       <div class="info2">
         <div class="ibox"><small>Current State</small><b id="s1">q0 Idle</b></div>
@@ -299,9 +310,9 @@ td.hit{background:#059669;color:#fff;font-weight:600;transition:background .3s}
 
     <section>
       <h2>Transition Table</h2>
-      <div class="scroll">
+      <div class="matrix">
         <table>
-          <thead><tr><th>State</th><th title="Start">s</th><th title="Timer ends">t</th><th title="Door opens">d</th><th title="Door closes">c</th></tr></thead>
+          <thead><tr><th>State</th><th title="Start">s</th><th title="Timer ends">t</th><th title="Door opens">d</th><th title="Door closes">c</th><th title="1s">1</th><th title="2s">2</th><th title="3s">3</th><th title="4s">4</th><th title="5s">5</th><th title="6s">6</th><th title="7s">7</th><th title="8s">8</th><th title="9s">9</th></tr></thead>
           <tbody id="tb"></tbody>
         </table>
       </div>
@@ -321,13 +332,20 @@ td.hit{background:#059669;color:#fff;font-weight:600;transition:background .3s}
 
 </div>
 <script>
-const NM=['Idle','Fill','Wash','Rinse','Spin','Done','Paused (Fill)','Paused (Wash)','Paused (Rinse)','Paused (Spin)'],
-SN=['Idle','Fill','Wash','Rinse','Spin','Done','Pause','Pause','Pause','Pause'],
-DS=['Standby','Water valve open','Drum agitating','Drain and refill','Fast spin','Beep','Everything stopped','Everything stopped','Everything stopped','Everything stopped'],
+const NM=['Idle','Fill','Wash','Rinse','Spin','Done','Paused (Fill)','Paused (Wash)','Paused (Rinse)','Paused (Spin)','Invalid timer'],
+SN=['Idle','Fill','Wash','Rinse','Spin','Done','Pause','Pause','Pause','Pause','Trap'],
+DS=['Standby','Water valve open','Drum agitating','Drain and refill','Fast spin','Beep','Everything stopped','Everything stopped','Everything stopped','Everything stopped','Invalid timer'],
 LV=[135,42,42,42,112,135],ANG=[-45,0,45,90,135,180],CLS=['','','agi','rin','spin',''],
 $=id=>document.getElementById(id);
 
+const alphabet='stdc123456789';
+const active=i=>i>=1&&i<=4;
+const paused=i=>i>=6&&i<=9;
+const nodeClass=i=>i===10?'trap':paused(i)?'pz':'c'+i;
+
 function delta(q,a){
+  if(q===10)return 10;
+  if(/[1-9]/.test(a))return active(q)?q+1:10;
   if(q==0)return a=='s'?1:0;
   if(q<5)return a=='t'?q+1:a=='d'?q+5:q;
   if(q==5)return a=='d'?0:5;
@@ -357,7 +375,7 @@ function advance(a){
     $('msg').textContent='Transition: q'+f+' \u2192 q'+q+' ('+NM[q]+') on input "'+a+'"';
   }else{
     $('msg').style.color='var(--mut)';
-    const hint=q==0?'Press Start (s) to begin.':q==5?'Press Door opens (d) to unload clothes.':q>5?'Press Door closes (c) to resume.':'Press Timer ends (t) or Door opens (d).';
+    const hint=q===10?'Invalid timer. All inputs stay in q10.':q==0?'Press Start (s) to begin.':q==5?'Press Door opens (d) to unload clothes.':q>5?'Press Door closes (c) to resume.':'Press Timer ends (t) or Door opens (d).';
     $('msg').textContent='Self-loop at q'+q+' ('+NM[q]+') on "'+a+'". '+hint;
   }
   render();
@@ -381,7 +399,7 @@ function reset(){
 }
 
 function render(){
-  const ph=q>5?q-5:q,hold=q>5;
+  const hold=paused(q),ph=hold?q-5:q===10?0:q;
   if(q<6)lvl=LV[q];
   $('water').style.transform='translateY('+lvl+'px)';
   $('water').setAttribute('class',hold?'hold':'');
@@ -402,7 +420,11 @@ function render(){
   $('s1').textContent='q'+q+' '+NM[q];
   $('s2').textContent=DS[q];
   $('dot1').style.background=hold?'#fbbf24':q==5?'#10b981':q>0?'#38bdf8':'#64748b';
-  $('s3').textContent=hold?'Open':'Closed';
+  if(q===10){
+    L.style.fill=$('dot1').style.background='var(--err)';
+    $('dot2').style.background='var(--mut)';
+  }
+  $('s3').textContent=q===10?'—':hold?'Open':'Closed';
   $('dot2').style.background=hold?'#fbbf24':'#10b981';
   $('s5').textContent=q==5?'Yes':'No';
   $('s5').className=q==5?'ok':'';
@@ -423,8 +445,8 @@ function render(){
     $('swirl').setAttribute('class','');
     $('water').setAttribute('class','hold');
   }
-  for(let i=0;i<10;i++){
-    const cls=i>5?'pz':'c'+i;
+  for(let i=0;i<NM.length;i++){
+    const cls=nodeClass(i);
     $('n'+i).setAttribute('class','nd '+cls+(i==q?' act':''));
     $('r'+i).className=i==q?'cur':'';
   }
@@ -442,16 +464,17 @@ function render(){
 
 /* transition table */
 $('tb').innerHTML=NM.map((n,i)=>'<tr id="r'+i+'"><td>q'+i+' '+n+(i==0?' (start)':i==5?' (accepting)':'')+'</td>'+
-  'stdc'.split('').map(a=>{const t=delta(i,a);return '<td id="c'+i+a+'"'+(t==i?' class="self"':'')+'>q'+t+'</td>'}).join('')+'</tr>').join('');
+  alphabet.split('').map(a=>{const t=delta(i,a);return '<td id="c'+i+a+'"'+(t===10?' class="trap"':t==i?' class="self"':'')+'>q'+t+'</td>'}).join('')+'</tr>').join('');
 
 /* state diagram (formal automata circles + self-loops) */
 (function(){
-  const R=26,px=i=>72+(i<6?i:i-5)*114,py=i=>i<6?130:265;
+  const R=26,px=i=>i===10?357:72+(i<6?i:i-5)*114,py=i=>i===10?418:i<6?130:265;
   let s='<defs>'+
     '<marker id="ar-s" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#38bdf8"/></marker>'+
     '<marker id="ar-t" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#34d399"/></marker>'+
     '<marker id="ar-d" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#fbbf24"/></marker>'+
     '<marker id="ar-c" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#a78bfa"/></marker>'+
+    '<marker id="ar-x" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#fb7185"/></marker>'+
     '<marker id="ar-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#94a3b8"/></marker>'+
     '</defs>';
   const pth=(d,c,m)=>'<path d="'+d+'" fill="none" stroke="'+(c||'#94a3b8')+'" stroke-width="1.5" marker-end="url(#ar-'+(m||'n')+')"/>';
@@ -461,16 +484,16 @@ $('tb').innerHTML=NM.map((n,i)=>'<tr id="r'+i+'"><td>q'+i+' '+n+(i==0?' (start)'
   };
   const loopTop=(cx,cy,t)=>pth('M'+(cx-10)+' '+(cy-R+2)+' C'+(cx-22)+' '+(cy-R-34)+' '+(cx+22)+' '+(cy-R-34)+' '+(cx+10)+' '+(cy-R+2),'#64748b','n')+tx(cx,cy-R-32,t);
   const loopBot=(cx,cy,t)=>pth('M'+(cx-10)+' '+(cy+R-2)+' C'+(cx-22)+' '+(cy+R+34)+' '+(cx+22)+' '+(cy+R+34)+' '+(cx+10)+' '+(cy+R-2),'#64748b','n')+tx(cx,cy+R+40,t);
-  for(let i=0;i<10;i++){
+  for(let i=0;i<NM.length;i++){
     const cx=px(i),cy=py(i);
-    s+='<g id="n'+i+'" class="nd '+(i>5?'pz':'c'+i)+'"><circle cx="'+cx+'" cy="'+cy+'" r="'+R+'"/>'+(i==5?'<circle cx="'+cx+'" cy="'+cy+'" r="'+(R-5)+'"/>':'')+
+    s+='<g id="n'+i+'" class="nd '+nodeClass(i)+'"><circle cx="'+cx+'" cy="'+cy+'" r="'+R+'"/>'+(i==5?'<circle cx="'+cx+'" cy="'+cy+'" r="'+(R-5)+'"/>':'')+
       '<text x="'+cx+'" y="'+(cy-2)+'" text-anchor="middle" class="t1">q'+i+'</text>'+
       '<text x="'+cx+'" y="'+(cy+12)+'" text-anchor="middle" class="t2">'+SN[i]+'</text></g>';
   }
   s+=pth('M14 130L'+(px(0)-R-2)+' 130','#94a3b8','n')+tx(26,122,'start');
   for(let i=0;i<5;i++){
     const x1=px(i)+R+1,x2=px(i+1)-R-2,col=i?'#34d399':'#38bdf8',mk=i?'t':'s';
-    s+=pth('M'+x1+' 130L'+x2+' 130',col,mk)+tx((x1+x2)/2,122,i?'t':'s','',col);
+    s+=pth('M'+x1+' 130L'+x2+' 130',col,mk)+tx((x1+x2)/2,122,i?'t,1–9':'s','',col);
   }
   for(let i=1;i<5;i++){
     const cx=px(i),y1=py(i)+R-1,y2=py(i+5)-R+1;
@@ -482,6 +505,15 @@ $('tb').innerHTML=NM.map((n,i)=>'<tr id="r'+i+'"><td>q'+i+' '+n+(i==0?' (start)'
   for(let i=1;i<5;i++)s+=loopTop(px(i),py(i),'s, c');
   s+=loopBot(px(5),py(5),'s, t, c');
   for(let i=6;i<10;i++)s+=loopBot(px(i),py(i),'s, t, d');
+  // Digit inputs from Idle, Done and the four paused states enter the trap.
+  const trapEdge=(path,x,y)=>pth(path,'#fb7185','x')+tx(x,y,'1–9','middle','#fb7185');
+  s+=trapEdge('M54 150 Q0 418 329 418',61,322);
+  s+=trapEdge('M660 150 Q714 418 385 418',653,322);
+  s+=trapEdge('M166 284 Q143 355 332 407',183,365);
+  s+=trapEdge('M548 284 Q571 355 382 407',531,365);
+  s+=trapEdge('M319 284 L346 392',337,357);
+  s+=trapEdge('M395 284 L368 392',377,357);
+  s+=loopBot(px(10),py(10),'s, t, d, c, 1–9');
   $('dg').innerHTML=s;
 })();
 
@@ -516,19 +548,9 @@ $('add-time').onclick=()=>{
 $('seq').oninput=()=>{stopPlay();$('res').textContent='';};
 $('run').onclick=()=>{
   const v=$('seq').value.replace(/\s+/g,'').toLowerCase(),r=$('res');
-  if(!v){r.className='err';r.textContent='Enter a sequence using s, t, d and c.';return}
+  if(!v){r.className='err';r.textContent='Enter a sequence using s, t, d, c or digits 1–9.';return}
   if(v.length>200){r.className='err';r.textContent='Sequence is too long (max 200 symbols).';return}
-  if(!/^[stdc1-9]+$/.test(v)){r.className='err';r.textContent='Use s, t, d, c or timer digits 1–9.';return}
-  let state=0;
-  for(const token of v){
-    const timed=/[1-9]/.test(token);
-    if(timed&&(state<1||state>4)){
-      r.className='err';
-      r.textContent='Cannot time '+NM[state]+'. Start with s or resume a paused phase with c.';
-      return;
-    }
-    state=delta(state,timed?'t':token);
-  }
+  if([...v].some(a=>!alphabet.includes(a))){r.className='err';r.textContent='Use s, t, d, c or timer digits 1–9.';return}
   reset();
   $('seq').value=v;
   r.className='';
@@ -543,26 +565,26 @@ $('run').onclick=()=>{
       return;
     }
     // A duration schedules a single DFA event. Start timing as soon as the phase is entered.
-    if(/[1-9]/.test(v[i])){
+    if(timedSeconds||(active(q)&&/[1-9]/.test(v[i]))){
       if(!timedSeconds){
         timedSeconds=left=Number(v[i]);
         deadline=performance.now()+left*1000;
         render();
       }
-      if(q>5){playId=setTimeout(nextStep,50);return;}
+      if(paused(q)){playId=setTimeout(nextStep,50);return;}
       const remaining=Math.max(0,Math.ceil((deadline-performance.now())/1000));
       if(remaining!==left){left=remaining;render();}
       if(left){playId=setTimeout(nextStep,50);return;}
       timedSeconds=0;
       if(i===v.length-1)finishedPhase=q;
       $('countdown').textContent=finishedPhase?NM[q]+' · 0s':'';
-      advance('t');
-    }else advance(v[i]);
+    }
+    advance(v[i]);
     i++;
     $('seq').value=v;
     if(i<v.length){
       r.textContent='Running ('+i+'/'+v.length+'): '+v;
-      playId=setTimeout(nextStep,/[1-9]/.test(v[i])?0:900);
+      playId=setTimeout(nextStep,active(q)&&/[1-9]/.test(v[i])?0:900);
     }else{
       playId=null;
       const ok=q==5;
@@ -584,7 +606,7 @@ document.querySelectorAll('[data-seq]').forEach(b=>b.onclick=()=>{
 document.addEventListener('keydown',e=>{
   if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)||e.target.isContentEditable||e.ctrlKey||e.metaKey||e.altKey)return;
   const k=e.key.toLowerCase();
-  if(k.length==1&&'stdc'.includes(k)){
+  if(k.length==1&&alphabet.includes(k)){
     if(liveDoor(k))return;
     stopPlay();
     $('seq').value+=k;
