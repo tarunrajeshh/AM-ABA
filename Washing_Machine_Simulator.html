@@ -47,6 +47,12 @@ h2{font-size:14.5px;font-weight:600;margin:0 0 12px;color:#e2e8f0}
 
 /* buttons & inputs */
 .btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center}
+.duration-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px;padding:10px 12px;background:var(--inner);border:1px solid var(--line);border-radius:9px}
+.duration-row label,.duration-row span{font-size:12px;color:var(--mut)}
+.duration-row select,.duration-row input{padding:7px 9px;border-radius:7px;border:1px solid var(--line);background:#0e1525;color:var(--tx);font:inherit}
+.duration-row input{width:82px}
+.duration-row button{padding:7px 10px}
+#duration-msg{font-size:12px;color:var(--acc);margin:7px 0 0}
 button{padding:7px 12px;border-radius:8px;border:1px solid var(--line);background:#151f33;color:var(--tx);font:inherit;font-size:13px;cursor:pointer;transition:border-color .2s,background .2s}
 button:hover{border-color:var(--acc)}
 button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
@@ -246,6 +252,20 @@ td.hit{background:#059669;color:#fff;font-weight:600;transition:background .3s}
         <button class="auto-off" id="auto" aria-pressed="false">&#9654; Auto timer: off</button>
         <button class="rst" id="reset">Reset<kbd>r</kbd></button>
       </div>
+      <div class="duration-row">
+        <label for="phase-select">Run phase</label>
+        <select id="phase-select">
+          <option value="1">Fill (q1)</option>
+          <option value="2">Wash (q2)</option>
+          <option value="3">Rinse (q3)</option>
+          <option value="4">Spin (q4)</option>
+        </select>
+        <label for="phase-minutes">for</label>
+        <input id="phase-minutes" type="number" min="1" max="240" step="1" value="3" inputmode="numeric">
+        <span>minutes</span>
+        <button id="apply-duration">Set duration</button>
+      </div>
+      <p id="duration-msg" role="status">Default phase times are 3, 5, 4 and 4 minutes.</p>
       <p id="msg" role="status"></p>
     </section>
 
@@ -336,7 +356,7 @@ function step(a){
   hist.unshift([f,a,q]);
   if(hist.length>60)hist.length=60;
   last=[f,a];
-  if(q!==f&&q>=1&&q<=4&&f<6)left=DUR[q];
+  if(q!==f&&q>=1&&q<=4&&f<6)left=DUR[q]*60;
 }
 
 function advance(a){
@@ -404,8 +424,8 @@ function render(){
   $('s5').textContent=q==5?'Yes':'No';
   $('s5').className=q==5?'ok':'';
   $('s5').style.color=q==5?'':'var(--mut)';
-  $('s4').textContent=ph>=1&&ph<=4?(auto?left+' s'+(hold?' (frozen)':''):'manual (t)'):'-';
-  $('pbar').style.width=(ph>=1&&ph<=4?(auto?Math.round((left/DUR[ph])*100):100):0)+'%';
+  $('s4').textContent=ph>=1&&ph<=4?(auto?Math.floor(left/60)+'m '+String(left%60).padStart(2,'0')+'s'+(hold?' (paused)':''):'manual (t)'):'-';
+  $('pbar').style.width=(ph>=1&&ph<=4?(auto?Math.round((left/(DUR[ph]*60))*100):100):0)+'%';
   for(let i=0;i<10;i++){
     const cls=i>5?'pz':'c'+i;
     $('n'+i).setAttribute('class','nd '+cls+(i==q?' act':''));
@@ -476,6 +496,25 @@ document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{
   $('res').textContent='Ready: "'+$('seq').value+'". Click Run from q0 to start.';
 });
 $('reset').onclick=()=>{reset();document.querySelectorAll('[data-seq] .mark').forEach(m=>{m.textContent='';m.className='mark'})};
+$('apply-duration').onclick=()=>{
+  const phase=Number($('phase-select').value);
+  const minutes=Number($('phase-minutes').value);
+  if(!Number.isInteger(minutes)||minutes<1||minutes>240){
+    $('duration-msg').style.color='var(--err)';
+    $('duration-msg').textContent='Enter a whole number from 1 to 240 minutes.';
+    return;
+  }
+  DUR[phase]=minutes;
+  if(q===phase&&auto)left=minutes*60;
+  $('duration-msg').style.color='var(--ok)';
+  $('duration-msg').textContent=NM[phase]+' will run for '+minutes+' minute'+(minutes===1?'':'s')+' before the timer sends input t.';
+  render();
+};
+$('phase-select').onchange=()=>{
+  const phase=Number($('phase-select').value);
+  $('phase-minutes').value=DUR[phase];
+};
+$('phase-minutes').onkeydown=e=>{if(e.key==='Enter')$('apply-duration').click()};
 $('auto').onclick=()=>{
   stopPlay();
   if(auto){stopAuto();}
