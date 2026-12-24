@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8" standalone="no"?><!--Created with JFLAP 7.1.--><structure>
 	<type>fa</type>
 	<automaton>
-		<!--Inputs: s=start button, t=phase timer ends, d=door opens, c=door closes. Accepting state q5 is Done.-->
+		<!--Inputs: s=start button, t=phase timer expires, d=door opens, c=door closes. The web simulator lets the user configure the duration of q1-q4; those minute values are external timer settings, and the DFA receives only t when the configured time expires. Accepting state q5 is Done.-->
 		<!--The list of states.-->
 		<state id="0" name="q0">
 			<x>150.0</x>
